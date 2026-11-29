@@ -2,7 +2,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, CalendarDays, CalendarPlus, Clock, Video } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cx } from './ui';
 
 export type Meeting = { id: string; title: string | null; scheduledStart: string | null; scheduledEnd: string | null; videoLink: string | null };
@@ -16,7 +16,6 @@ const fmtTime = (d: Date) =>
 
 /** Only real web links are followed; anything else falls back to the session page. */
 const safeLink = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
-const isMeet = (url: string | null) => !!url && /^https:\/\/meet\.google\.com\//i.test(url);
 
 function parts(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -25,8 +24,7 @@ function parts(ms: number) {
 
 /**
  * The next booked meeting as a live countdown: days, hours, minutes and seconds to the start, then a
- * "live" state with how far in you are. Join lights up ten minutes before and opens the call (Google
- * Meet when the mentor set their own room, otherwise the generated video link) in a new tab.
+ * "live" state with how far in you are. Join lights up ten minutes before and opens the call (the session's video link) in a new tab.
  * Shown to both the student and the mentor.
  *
  * `preview` renders the same card with inert buttons, for the landing page.
@@ -49,6 +47,7 @@ export function SessionCountdown({
   extra?: React.ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
@@ -63,17 +62,39 @@ export function SessionCountdown({
   const soon = !live && start.getTime() - now <= JOIN_EARLY_MS;
   const canJoin = live || soon;
   const link = safeLink(meeting.videoLink);
-  const where = isMeet(link) ? 'Google Meet' : 'Video call';
   const sessionPage = mentorshipId ? `/mentorships/${mentorshipId}?tab=sessions` : '#';
   const left = parts(start.getTime() - now);
   const elapsed = Math.min(1, (now - start.getTime()) / (end.getTime() - start.getTime()));
 
+  const follow = (e: React.PointerEvent) => {
+    const el = card.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--sx', `${e.clientX - r.left}px`);
+    el.style.setProperty('--sy', `${e.clientY - r.top}px`);
+  };
+
   const status = live ? 'Live now' : soon ? 'Starting soon' : 'Next session';
   const tone = live || soon ? 'text-ok-600 dark:text-[#30d158]' : 'text-brand-600';
 
+  // Warm in the usual state, green once the session is about to start or live.
+  const rgb = live || soon ? '16, 185, 129' : '207, 74, 6';
+  const rgbDark = live || soon ? '52, 211, 153' : '251, 146, 60';
+
   return (
-    <div className="relative overflow-hidden rounded-[28px] border border-[color:var(--line)] bg-surface p-6 shadow-card sm:p-8">
-      <div aria-hidden className={cx('pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full blur-3xl', live || soon ? 'bg-ok-400/20' : 'bg-brand-500/15')} />
+    <div
+      ref={card}
+      onPointerMove={follow}
+      className="spotlight-card group relative isolate overflow-hidden rounded-[28px] border border-[color:var(--line)] bg-surface p-6 shadow-card sm:p-8"
+      style={{ '--rgb': rgb, '--rgb-dark': rgbDark } as React.CSSProperties}
+    >
+      {/* soft wash that fades from the warm corner into the card */}
+      <div aria-hidden className="countdown-wash pointer-events-none absolute inset-0 -z-10" />
+      {/* a glow that follows the pointer */}
+      <div aria-hidden className="countdown-glow pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+      {/* the edge: lit along the top and bottom at rest, and where the pointer is on hover */}
+      <div aria-hidden className="countdown-edge-rest pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-500 group-hover:opacity-0" />
+      <div aria-hidden className="countdown-edge pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
 
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <span className={cx('inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em]', tone)}>
@@ -84,7 +105,7 @@ export function SessionCountdown({
           {status}
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-900/[0.05] px-3 py-1 text-[12px] font-medium text-ink-600">
-          <Video size={13} /> {where}
+          <Video size={13} /> Video call
         </span>
       </div>
 
@@ -128,7 +149,7 @@ export function SessionCountdown({
         ) : canJoin ? (
           link ? (
             <a href={link} target="_blank" rel="noopener noreferrer" className="btn bg-ok-600 px-5 py-2.5 text-[14px] text-white hover:bg-ok-700">
-              <Video size={15} /> Join {where === 'Google Meet' ? 'on Google Meet' : 'the call'} <ArrowUpRight size={14} />
+              <Video size={15} /> Join the call <ArrowUpRight size={14} />
             </a>
           ) : (
             <Link href={sessionPage} className="btn-primary px-5 py-2.5 text-[14px]">
@@ -168,7 +189,7 @@ function Unit({ value, label }: { value: number; label: string }) {
   const reduce = useReducedMotion();
   const text = String(value).padStart(2, '0');
   return (
-    <div className="rounded-2xl bg-ink-900/[0.04] px-2 py-3 text-center dark:bg-white/[0.05]">
+    <div className="rounded-2xl bg-ink-900/[0.045] px-2 py-3 text-center dark:bg-white/[0.07]">
       <div className="relative h-[34px] overflow-hidden text-[28px] font-semibold leading-[34px] tracking-[-0.04em] tabular-nums sm:h-[40px] sm:text-[34px] sm:leading-[40px]">
         <AnimatePresence initial={false} mode="popLayout">
           <motion.span

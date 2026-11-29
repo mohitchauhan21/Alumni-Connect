@@ -11,6 +11,7 @@ import { audit } from '../services/audit.js';
 import { buildIcs } from '../services/calendar.js';
 import { sendNudge } from '../services/engagement.js';
 import { alumnusFor, endMentorship, studentProfileFor } from '../services/requests.js';
+import { freeSlots } from '../services/slots.js';
 import { bookSession, cancelSession, completeSession, proposeSession } from '../services/sessions.js';
 
 const r = Router();
@@ -110,6 +111,17 @@ r.post(
 
 /* -------------------------------------------------------------- sessions */
 const slotSchema = z.object({ start: z.coerce.date(), end: z.coerce.date() });
+
+/** Free times from the mentor's published availability, for the "propose times" picker. */
+r.get(
+  '/:id/free-slots',
+  ah(async (req, res) => {
+    const q = parse(z.object({ minutes: z.coerce.number().int().min(15).max(180).default(45), days: z.coerce.number().int().min(1).max(21).default(14) }), req.query);
+    const acc = await mentorshipAccess(req.viewer!, String(oid(req.params.id)), { write: true });
+    if (acc.mentorship.status !== 'active') throw conflict('not_active', 'This mentorship is not active');
+    res.json(await freeSlots(acc.mentorship.alumnus, q.minutes, q.days));
+  }),
+);
 
 r.get(
   '/:id/sessions',

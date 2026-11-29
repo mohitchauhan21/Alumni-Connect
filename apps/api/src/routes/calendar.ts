@@ -21,7 +21,6 @@ r.get(
         configured: providerConfigured(p),
         connected: conns.some((c) => c.provider === p),
       })),
-      videoProvider: env.videoProvider,
     });
   }),
 );

@@ -5,6 +5,12 @@ import { Bar, Card, PageHeader, PageLoader, Stat } from '@/components/ui';
 import { DECLINE_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 
+/** "2026-06" → "Jun 26". */
+const monthLabel = (m: string) => {
+  const [y, mo] = m.split('-').map(Number);
+  return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][(mo || 1) - 1]} ${String(y).slice(2)}`;
+};
+
 function MonthBars({ data, label }: { data: { month: string; count: number }[]; label: string }) {
   const max = Math.max(1, ...data.map((d) => d.count));
   if (!data.length) return <p className="muted">No data in range.</p>;
@@ -21,7 +27,7 @@ function MonthBars({ data, label }: { data: { month: string; count: number }[]; 
       <div className="mt-1 flex gap-1.5">
         {data.map((d) => (
           <span key={d.month} className="flex-1 truncate text-center text-[10px] text-ink-500">
-            {d.month.slice(2)}
+            {monthLabel(d.month)}
           </span>
         ))}
       </div>

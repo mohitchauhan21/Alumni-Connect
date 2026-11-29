@@ -8,6 +8,7 @@ import {
   ExpertiseTag,
   INDUSTRIES,
   MENTORING_AREA_LABELS,
+  OFFERING_LABELS,
 } from '../models/index.js';
 import { tag } from '../serializers/index.js';
 
@@ -16,6 +17,7 @@ const r = Router();
 r.get('/meta', (_req, res) => {
   res.json({
     mentoringAreas: Object.entries(MENTORING_AREA_LABELS).map(([value, label]) => ({ value, label })),
+    offerings: Object.entries(OFFERING_LABELS).map(([value, label]) => ({ value, label })),
     industries: INDUSTRIES,
     departments: DEPARTMENTS,
     declineReasons: Object.entries(DECLINE_REASON_LABELS).map(([value, label]) => ({ value, label })),

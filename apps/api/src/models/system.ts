@@ -29,7 +29,6 @@ const auditLogSchema = new Schema(
     entityType: { type: String, required: true },
     entityId: { type: ObjectId, index: true },
     details: Schema.Types.Mixed,
-    ip: String,
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

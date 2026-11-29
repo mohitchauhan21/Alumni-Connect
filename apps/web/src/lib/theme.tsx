@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 
 /**
  * Light / dark / system theme.
- * - The choice lives in localStorage ("amn.theme"); "system" follows the OS setting live.
+ * - Light is the default. The choice lives in localStorage ("amn.theme"); "system" follows the OS setting live.
  * - THEME_SCRIPT runs in <head> before the page paints, so there is never a flash of the
  *   wrong theme. React then takes over from the class it set.
  */
@@ -44,10 +44,10 @@ interface ThemeCtx {
   setChoice: (c: ThemeChoice) => void;
   toggle: () => void;
 }
-const Ctx = createContext<ThemeCtx>({ choice: 'system', theme: 'light', setChoice: () => {}, toggle: () => {} });
+const Ctx = createContext<ThemeCtx>({ choice: 'light', theme: 'light', setChoice: () => {}, toggle: () => {} });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [choice, setChoiceState] = useState<ThemeChoice>('system');
+  const [choice, setChoiceState] = useState<ThemeChoice>('light');
   const [theme, setTheme] = useState<ResolvedTheme>('light');
 
   // Pick up what the head script already applied.

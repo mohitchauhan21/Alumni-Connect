@@ -178,19 +178,37 @@ export async function placementCorrelation() {
 /** Mentor effectiveness ranking for alumni relations (names only, no contact data). */
 export async function mentorEffectiveness() {
   const mentors = await Alumnus.find({ verificationStatus: 'verified' }).populate('user', 'name').lean();
+  // Everything is loaded in a handful of queries and grouped in memory (one query per mentor was slow on a remote database).
+  const [mentorships, feedback, sessions, goals, requests] = await Promise.all([
+    Mentorship.find({ alumnus: { $in: mentors.map((m) => m._id) } }).select('_id alumnus status').lean(),
+    Feedback.find({ fromRole: 'student' }).select('mentorship rating').lean(),
+    Session.find({ status: { $in: ['completed', 'no_show', 'cancelled'] } }).select('mentorship status').lean(),
+    Goal.find().select('mentorship status').lean(),
+    MentorshipRequest.find({ respondedAt: { $exists: true }, status: { $in: ['accepted', 'declined'] } }).select('alumnus createdAt respondedAt').lean(),
+  ]);
+  const group = <T,>(items: T[], key: (x: T) => string) => {
+    const m = new Map<string, T[]>();
+    for (const x of items) (m.get(key(x)) ?? m.set(key(x), []).get(key(x))!).push(x);
+    return m;
+  };
+  const msBy = group(mentorships, (m) => String(m.alumnus));
+  const fbBy = group(feedback, (f) => String(f.mentorship));
+  const sessBy = group(sessions, (x) => String(x.mentorship));
+  const goalBy = group(goals, (g) => String(g.mentorship));
+  const reqBy = group(requests, (r) => String(r.alumnus));
   const rows = [];
   for (const a of mentors) {
-    const ms = await Mentorship.find({ alumnus: a._id }).select('_id status').lean();
+    const ms = msBy.get(String(a._id)) ?? [];
     if (!ms.length) continue;
-    const ids = ms.map((m) => m._id);
-    const [ratings, sessionsDone, sessionsAll, goalsAll, goalsDone, reqs] = await Promise.all([
-      Feedback.find({ mentorship: { $in: ids }, fromRole: 'student' }).select('rating').lean(),
-      Session.countDocuments({ mentorship: { $in: ids }, status: 'completed' }),
-      Session.countDocuments({ mentorship: { $in: ids }, status: { $in: ['completed', 'no_show', 'cancelled'] } }),
-      Goal.countDocuments({ mentorship: { $in: ids } }),
-      Goal.countDocuments({ mentorship: { $in: ids }, status: 'achieved' }),
-      MentorshipRequest.find({ alumnus: a._id, respondedAt: { $exists: true }, status: { $in: ['accepted', 'declined'] } }).select('createdAt respondedAt').lean(),
-    ]);
+    const pick = <T,>(by: Map<string, T[]>) => ms.flatMap((m) => by.get(String(m._id)) ?? []);
+    const ratings = pick(fbBy);
+    const sess = pick(sessBy);
+    const gs = pick(goalBy);
+    const reqs = reqBy.get(String(a._id)) ?? [];
+    const sessionsDone = sess.filter((x) => x.status === 'completed').length;
+    const sessionsAll = sess.length;
+    const goalsAll = gs.length;
+    const goalsDone = gs.filter((g) => g.status === 'achieved').length;
     const rating = avg(ratings.map((r) => r.rating));
     const goalRate = goalsAll ? goalsDone / goalsAll : 0;
     const sessionRate = sessionsAll ? sessionsDone / sessionsAll : 0;

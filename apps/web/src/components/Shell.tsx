@@ -17,6 +17,15 @@ import { LogoMark } from './Logo';
 import { PageTransition } from './motion';
 import { Avatar, PageLoader, cx, useToast } from './ui';
 
+/** Sections that belong to certain roles. Anyone else who opens one is sent to their own home page. */
+const SECTION_ROLES: [string, Role[]][] = [
+  ['/admin', ['admin', 'aro']],
+  ['/analytics', ['admin', 'aro', 'placement']],
+  ['/mentor', ['alumnus']],
+  ['/student', ['student']],
+];
+const forbiddenFor = (path: string, role: Role) => SECTION_ROLES.some(([p, roles]) => (path === p || path.startsWith(p + '/')) && !roles.includes(role));
+
 /** Role home pages: current only on an exact match, so they don't light up for every page under them. */
 const ROOTS = new Set(['/admin', '/mentor', '/student']);
 const matches = (path: string, href: string) => path === href || (!ROOTS.has(href) && path.startsWith(href + '/'));
@@ -40,6 +49,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && !me) router.replace(`/login?next=${encodeURIComponent(path)}`);
   }, [loading, me, router, path]);
+
+  const blocked = !!me && forbiddenFor(path, me.user.role as Role);
+  useEffect(() => {
+    if (me && blocked) router.replace(homeFor(me.user.role));
+  }, [me, blocked, router]);
 
   useEffect(() => {
     try {
@@ -95,7 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [drawer]);
 
-  if (loading || !me) return <PageLoader />;
+  if (loading || !me || blocked) return <PageLoader />;
   if (me.security?.mfaSetupRequired) {
     return (
       <div className="min-h-screen bg-canvas px-4 py-10">
@@ -255,6 +269,15 @@ function Sidebar({
         )}
       </div>
 
+      {/* collapsed rail: the expand button stays at the top, right under the logo */}
+      {rail && !inDrawer && (
+        <div className="px-2.5 pb-2">
+          <button className="btn-ghost w-full p-2 text-ink-400" onClick={onCollapse} aria-label="Expand sidebar" title="Expand sidebar">
+            <ChevronsLeft size={17} className="rotate-180" />
+          </button>
+        </div>
+      )}
+
       {/* search */}
       <div className={cx('px-3', rail && 'px-2.5')}>
         <button
@@ -288,11 +311,6 @@ function Sidebar({
       {/* account */}
       <div className={cx('shrink-0 border-t border-[color:var(--line)] p-3', rail && 'px-2.5')}>
         <AccountMenu name={name} email={email} avatarUrl={avatarUrl} role={role} rail={rail} onSignOut={onSignOut} active={activeHref === '/settings'} />
-        {rail && !inDrawer && (
-          <button className="btn-ghost mt-1 w-full p-2 text-ink-400" onClick={onCollapse} aria-label="Expand sidebar" title="Expand sidebar">
-            <ChevronsLeft size={17} className="rotate-180" />
-          </button>
-        )}
       </div>
     </div>
   );

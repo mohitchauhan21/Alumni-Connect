@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { AddCardModal } from '@/components/payments/AddCardModal';
 import { NetworkMark } from '@/components/payments/NetworkMark';
 import { Card, EmptyState, PageHeader, PageLoader, Stat, StatusBadge, cx, useToast } from '@/components/ui';
-import { WalletStack, type WalletStackCard } from '@/components/wallet/WalletStack';
+import { CardCarousel, type CardCarouselItem } from '@/components/wallet/CardCarousel';
 import { del, patch, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/lib/format';
@@ -38,7 +38,7 @@ function StudentPayments({ name }: { name: string }) {
   const rows = hist.data?.payments ?? [];
 
   // Saved cards become wallet cards: what was paid on each this year, and its latest payments.
-  const cards: WalletStackCard[] = useMemo(
+  const cards: CardCarouselItem[] = useMemo(
     () =>
       list.map((m) => ({
         id: m.id,
@@ -114,7 +114,7 @@ function StudentPayments({ name }: { name: string }) {
         <Card className="!p-6">
           {cards.length ? (
             <>
-              <WalletStack key={list.map((m) => m.id).join()} cards={cards} label="Your cards" currency="INR" locale="en-IN" onSelectedChange={(c) => setOpenId(c?.id ?? null)} />
+              <CardCarousel key={list.map((m) => m.id).join()} cards={cards} label="Your cards" currency="INR" locale="en-IN" onSelectedChange={(c) => setOpenId(c?.id ?? null)} />
               <div className="mt-5 border-t border-[color:var(--line)] pt-4">
                 {opened ? (
                   <div className="flex flex-wrap items-center gap-2">

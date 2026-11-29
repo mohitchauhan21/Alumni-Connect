@@ -1,7 +1,7 @@
 'use client';
-import { ArrowUpRight, BriefcaseBusiness, Check, Clock3, MapPin, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, Check, Clock3, MapPin, Sparkles, Star } from 'lucide-react';
 import Link from 'next/link';
-import { AREA_LABELS } from '@/lib/format';
+import { AREA_LABELS, OFFERING_LABELS } from '@/lib/format';
 import { inr, usePaymentConfig } from '@/lib/payments';
 import type { Mentor } from '@/lib/types';
 import { Ring } from './motion';
@@ -40,10 +40,16 @@ export function MentorCard({ m, topMatch = false }: { m: Mentor; topMatch?: bool
                 <h3 className="truncate text-[16px] font-semibold leading-tight tracking-[-0.015em] text-ink-900">{m.name}</h3>
                 {role && <p className="mt-0.5 truncate text-[13px] leading-snug text-ink-600">{role}</p>}
                 {m.currentCompany && <p className="truncate text-[13px] font-medium leading-snug text-ink-800">{m.currentCompany}</p>}
+                {m.rating && (
+                  <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[12.5px] font-semibold text-amber-900" title={`${m.rating.count} student ratings`}>
+                    <Star size={13} className="fill-amber-400 text-amber-400" /> {m.rating.avg.toFixed(1)}
+                    <span className="font-normal text-amber-800/70">· {m.rating.count} ratings</span>
+                  </p>
+                )}
               </div>
               {m.match && (
                 <div className="-mr-1 -mt-1">
-                  <Ring value={m.match.score} size={50} stroke={4.5} label="match" />
+                  <Ring value={m.match.score} size={50} stroke={4.5} suffix="%" />
                 </div>
               )}
             </div>
@@ -99,6 +105,11 @@ export function MentorCard({ m, topMatch = false }: { m: Mentor; topMatch?: bool
             ))}
             {more > 0 && <span className="rounded-full px-1.5 py-0.5 text-[12px] font-medium text-ink-400">+{more}</span>}
             {area && <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[12px] font-medium text-brand-800">{AREA_LABELS[area] ?? area}</span>}
+            {(m.offerings ?? []).slice(0, 2).map((o) => (
+              <span key={o} className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[12px] font-medium text-violet-800">
+                {OFFERING_LABELS[o] ?? o}
+              </span>
+            ))}
           </div>
 
           {/* Availability and price */}

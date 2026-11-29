@@ -4,22 +4,6 @@ import { DECLINE_REASONS } from './constants.js';
 const { model } = mongoose;
 const ObjectId = Schema.Types.ObjectId;
 
-/* ---------------------------------------------------------- MatchScore */
-/** Snapshot of an on-demand match computation, kept for explainability and analytics. */
-const matchScoreSchema = new Schema(
-  {
-    student: { type: ObjectId, ref: 'StudentProfile', required: true },
-    alumnus: { type: ObjectId, ref: 'Alumnus', required: true },
-    score: { type: Number, required: true },
-    breakdown: { type: Map, of: Number },
-    reasons: [String],
-    computedAt: { type: Date, default: Date.now },
-  },
-  { timestamps: false },
-);
-matchScoreSchema.index({ student: 1, alumnus: 1 }, { unique: true });
-export const MatchScore = model('MatchScore', matchScoreSchema);
-
 /* --------------------------------------------------- MentorshipRequest */
 const mentorshipRequestSchema = new Schema(
   {
@@ -189,3 +173,17 @@ const engagementSnapshotSchema = new Schema(
 );
 engagementSnapshotSchema.index({ mentorship: 1, weekStart: 1 }, { unique: true });
 export const EngagementSnapshot = model('EngagementSnapshot', engagementSnapshotSchema);
+
+/* ------------------------------------------------------------ Waitlist */
+/** A student asking to be told when a full or paused mentor can take new requests again. */
+const waitlistSchema = new Schema(
+  {
+    student: { type: ObjectId, ref: 'StudentProfile', required: true },
+    alumnus: { type: ObjectId, ref: 'Alumnus', required: true, index: true },
+    /** Set when the student was told a slot opened, so they are told once per opening. */
+    notifiedAt: Date,
+  },
+  { timestamps: true },
+);
+waitlistSchema.index({ student: 1, alumnus: 1 }, { unique: true });
+export const Waitlist = model('Waitlist', waitlistSchema);

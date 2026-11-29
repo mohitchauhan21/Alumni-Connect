@@ -200,7 +200,7 @@ describe('privacy: alumni contact details never reach a student', () => {
         res.body.mentors.forEach((m: any) => seen.add(m.id));
         for (const m of res.body.mentors) {
           expect(Object.keys(m).sort()).toEqual(
-            ['availability', 'bio', 'capacity', 'city', 'currentCompany', 'currentRole', 'degree', 'department', 'expertise', 'graduationYear', 'headline', 'id', 'industry', 'languages', 'match', 'mentoringAreas', 'name', 'sessionFee', 'verified', 'yearsExperience'].filter((k) => k in m).sort(),
+            ['availability', 'bio', 'capacity', 'city', 'currentCompany', 'currentRole', 'degree', 'department', 'expertise', 'graduationYear', 'headline', 'id', 'industry', 'languages', 'match', 'mentoringAreas', 'name', 'offerings', 'rating', 'sessionFee', 'verified', 'yearsExperience'].filter((k) => k in m).sort(),
           );
           expect(m.match.reasons.length).toBeGreaterThan(0);
         }

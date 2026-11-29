@@ -23,6 +23,8 @@ export type NotificationType =
   | 'payment_due'
   | 'payment_received'
   | 'refund_issued'
+  | 'waitlist_open'
+  | 'session_recap'
   | 'message';
 
 /** Types important enough to also send by SMS when the user has opted in. */

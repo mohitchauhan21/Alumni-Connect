@@ -1,4 +1,5 @@
 import { MentorCapacity } from '../models/index.js';
+import { notifyWaitlist } from './waitlist.js';
 
 /**
  * Capacity enforcement (spec §8, Track J): a single conditional update that only succeeds while
@@ -31,9 +32,11 @@ export function isAccepting(cap: any, pendingCount: number, now = new Date()): b
 }
 
 export async function autoResumeExpiredPauses(now = new Date()): Promise<number> {
+  const ending = await MentorCapacity.find({ paused: true, pausedUntil: { $lte: now } }).select("alumnus").lean();
   const r = await MentorCapacity.updateMany(
     { paused: true, pausedUntil: { $lte: now } },
     { $set: { paused: false }, $unset: { pausedUntil: 1, pauseReason: 1 } },
   );
+  for (const c of ending) await notifyWaitlist(c.alumnus).catch(() => undefined);
   return r.modifiedCount;
 }

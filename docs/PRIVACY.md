@@ -30,6 +30,8 @@ A student sees an alumnus only after the alumnus is **verified** against institu
 | 17 | Weekly availability | Alumnus settings | Day of week + time range + time zone only |
 | 18 | Match score and reasons | Computed | Built only from fields 3–17 and the student's own profile |
 | 19 | Session fee | Alumnus settings | Price per session in rupees (0 = free), capped by the programme |
+| 20 | Offering tags | Alumnus | Specific help offered, e.g. referrals or mock interviews |
+| 21 | Average rating | Student feedback | Shown only once at least three students have rated; never individual ratings or comments |
 
 Inside a mentorship the student is part of, they additionally see: messages, proposed/confirmed session times, the per-session video-call link, the **shared** session summary, goals, action items, and feedback given in that mentorship.
 

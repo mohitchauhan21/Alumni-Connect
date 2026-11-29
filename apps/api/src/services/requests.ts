@@ -16,6 +16,7 @@ import { audit } from './audit.js';
 import { claimSlot, isAccepting, releaseSlot } from './capacity.js';
 import { matchForPair } from './matching.js';
 import { notify } from './notify.js';
+import { clearWaitlist, notifyWaitlist } from './waitlist.js';
 import { closeUpcomingSessions } from './sessions.js';
 import { getSettings } from './settings.js';
 
@@ -100,6 +101,7 @@ export async function createRequest(viewer: Viewer, input: { alumnusId: string; 
   const match = await matchForPair(student._id, alumnus._id);
   const { text } = maskContactDetails(input.message);
 
+  await clearWaitlist(student._id, alumnus._id);
   const req = await MentorshipRequest.create({
     student: student._id,
     alumnus: alumnus._id,
@@ -312,6 +314,7 @@ export async function endMentorship(viewer: Viewer, mentorshipId: string, outcom
   ).lean();
   if (!m) throw conflict('not_active', 'This mentorship is not active');
   await releaseSlot(m.alumnus);
+  await notifyWaitlist(m.alumnus).catch(() => undefined);
   // Nothing in a closed mentorship can go ahead: open proposals, holds and booked sessions are cancelled (paid ones refunded).
   await closeUpcomingSessions(m._id, viewer.id, 'The mentorship ended');
   await audit(viewer, `mentorship.${outcome}`, 'Mentorship', m._id, { reason });

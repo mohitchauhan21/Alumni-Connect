@@ -47,6 +47,8 @@ export interface Mentor {
   bio: string | null;
   expertise: Tag[];
   mentoringAreas: string[];
+  offerings: string[];
+  rating?: { avg: number; count: number } | null;
   languages: string[];
   capacity?: Capacity;
   availability?: { id: string; dayOfWeek: number; startMinute: number; endMinute: number; timezone: string }[];

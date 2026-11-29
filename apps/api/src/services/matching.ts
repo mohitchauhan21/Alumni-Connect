@@ -4,7 +4,6 @@ import {
   Alumnus,
   AvailabilityWindow,
   CareerGoal,
-  MatchScore,
   MENTORING_AREA_LABELS,
   MentorCapacity,
   Mentorship,
@@ -12,6 +11,7 @@ import {
   StudentProfile,
   User,
 } from '../models/index.js';
+import { ratingsByAlumnus } from './ratings.js';
 import { isAccepting } from './capacity.js';
 import { getSettings, type ProgrammeSettings } from './settings.js';
 
@@ -135,6 +135,7 @@ export interface SearchFilters {
   industries?: string[];
   tags?: string[];
   areas?: string[];
+  offerings?: string[];
   department?: string;
   minYears?: number;
   hasCapacity?: boolean;
@@ -164,13 +165,14 @@ export async function searchMentors(filters: SearchFilters, studentProfileId?: s
   const all = (await Alumnus.find(base).populate('user', 'name status').populate('expertise').lean()).filter((a) => (a.user as any)?.status === 'active');
 
   const ids = all.map((a) => a._id);
-  const [caps, pending, avail, activeWithStudent] = await Promise.all([
+  const [caps, pending, avail, activeWithStudent, ratings] = await Promise.all([
     MentorCapacity.find({ alumnus: { $in: ids } }).lean(),
     MentorshipRequest.aggregate([{ $match: { alumnus: { $in: ids }, status: 'pending' } }, { $group: { _id: '$alumnus', n: { $sum: 1 } } }]),
     AvailabilityWindow.aggregate([{ $match: { alumnus: { $in: ids } } }, { $group: { _id: '$alumnus', n: { $sum: 1 } } }]),
     studentProfileId
       ? Mentorship.find({ student: new mongoose.Types.ObjectId(studentProfileId), status: 'active' }).select('alumnus').lean()
       : Promise.resolve([] as any[]),
+    ratingsByAlumnus(ids),
   ]);
   const capBy = new Map(caps.map((c) => [String(c.alumnus), c]));
   const pendingBy = new Map(pending.map((p: any) => [String(p._id), p.n as number]));
@@ -187,6 +189,7 @@ export async function searchMentors(filters: SearchFilters, studentProfileId?: s
     industries: facetCount(all.map((a) => a.industry)),
     departments: facetCount(all.map((a) => a.department)),
     areas: facetCount(all.flatMap((a) => a.mentoringAreas ?? [])),
+    offerings: facetCount(all.flatMap((a) => a.offerings ?? [])),
     tags: facetCount(all.flatMap((a) => (a.expertise as any[]).map((t) => t.name))).slice(0, 30),
   };
 
@@ -197,6 +200,7 @@ export async function searchMentors(filters: SearchFilters, studentProfileId?: s
     .filter((a) => !filters.industries?.length || filters.industries.includes(a.industry ?? ''))
     .filter((a) => !filters.department || a.department === filters.department)
     .filter((a) => !filters.areas?.length || filters.areas.some((x) => (a.mentoringAreas ?? []).includes(x as any)))
+    .filter((a) => !filters.offerings?.length || filters.offerings.some((x) => (a.offerings ?? []).includes(x as any)))
     .filter((a) => !tagSet.size || (a.expertise as any[]).some((t) => tagSet.has(String(t.name).toLowerCase()) || tagSet.has(String(t._id))))
     .filter((a) => !filters.minYears || (a.yearsExperience ?? 0) >= filters.minYears)
     .map((a) => {
@@ -204,7 +208,7 @@ export async function searchMentors(filters: SearchFilters, studentProfileId?: s
       const pendingCount = pendingBy.get(String(a._id)) ?? 0;
       const accepting = isAccepting(cap, pendingCount, now);
       const match = ctx ? scoreMentor(ctx, a, cap, availBy.get(String(a._id)) ?? 0, settings.matchingWeights) : undefined;
-      return { alumnus: a, cap, accepting, match };
+      return { alumnus: a, cap, accepting, match, rating: ratings.get(String(a._id)) ?? null };
     })
     .filter((r) => !hasCapacity || r.accepting);
 
@@ -220,18 +224,6 @@ export async function searchMentors(filters: SearchFilters, studentProfileId?: s
   const limit = Math.min(filters.limit ?? 20, 100);
   rows = rows.slice(offset, offset + limit);
 
-  // Persist the shown scores (MatchScore) for explainability and programme analytics.
-  if (ctx && rows.length) {
-    await MatchScore.bulkWrite(
-      rows.map((r) => ({
-        updateOne: {
-          filter: { student: ctx.profileId, alumnus: r.alumnus._id },
-          update: { $set: { score: r.match!.score, breakdown: r.match!.breakdown, reasons: r.match!.reasons, computedAt: now } },
-          upsert: true,
-        },
-      })),
-    );
-  }
   return { total, rows, facets };
 }
 

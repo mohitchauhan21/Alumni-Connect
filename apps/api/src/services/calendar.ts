@@ -7,7 +7,7 @@ import { CalendarConnection } from '../models/index.js';
 /**
  * Calendar & video integration.
  *  - Google Calendar and Outlook (Microsoft Graph) via OAuth 2.0 authorization-code flow.
- *  - Video links: Google Meet (when the Google event is created with conferenceData) or Jitsi (keyless default).
+ *  - Video links: a Jitsi room per session (keyless).
  *  - ICS download works for everyone with no setup.
  *
  * PRIVACY: events are created in each participant's own calendar WITHOUT an attendee list,
@@ -105,11 +105,10 @@ export interface EventInput {
   start: Date;
   end: Date;
   videoLink?: string | null;
-  wantMeet?: boolean;
 }
 
-/** Creates an event in one user's connected calendar. Returns event id and (Google) Meet link, or null. */
-export async function createExternalEvent(userId: string, p: Provider, ev: EventInput): Promise<{ eventId: string; meetLink?: string } | null> {
+/** Creates an event in one user's connected calendar. Returns the event id, or null. */
+export async function createExternalEvent(userId: string, p: Provider, ev: EventInput): Promise<{ eventId: string } | null> {
   if (!providerConfigured(p)) return null;
   const token = await accessToken(userId, p);
   if (!token) return null;
@@ -122,15 +121,14 @@ export async function createExternalEvent(userId: string, p: Provider, ev: Event
         end: { dateTime: ev.end.toISOString() },
         reminders: { useDefault: true },
       };
-      if (ev.wantMeet) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } };
-      const res = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=none', {
+      const res = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=none', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error(`Google ${res.status}`);
-      const data = (await res.json()) as { id: string; hangoutLink?: string };
-      return { eventId: data.id, meetLink: data.hangoutLink };
+      const data = (await res.json()) as { id: string };
+      return { eventId: data.id };
     }
     const res = await fetch('https://graph.microsoft.com/v1.0/me/events', {
       method: 'POST',

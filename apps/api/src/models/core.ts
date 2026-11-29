@@ -1,5 +1,5 @@
 import mongoose, { Schema, Types } from 'mongoose';
-import { DEPARTMENTS, MENTORING_AREAS, ROLES } from './constants.js';
+import { DEPARTMENTS, MENTORING_AREAS, OFFERINGS, ROLES } from './constants.js';
 
 const { model } = mongoose;
 export const ObjectId = Schema.Types.ObjectId;
@@ -26,7 +26,6 @@ const userSchema = new Schema(
     },
     timezone: { type: String, default: 'Asia/Kolkata' },
     lastLoginAt: Date,
-    lastActiveAt: Date,
 
     // Set once the user proves they own the email: a confirmation link, Google sign-in or a password reset.
     emailVerifiedAt: { type: Date },
@@ -105,12 +104,10 @@ const alumnusSchema = new Schema(
     bio: { type: String, maxlength: 2000 },
     expertise: [{ type: ObjectId, ref: 'ExpertiseTag' }],
     mentoringAreas: [{ type: String, enum: MENTORING_AREAS }],
+    offerings: [{ type: String, enum: OFFERINGS }],
     languages: [String],
     // PRIVATE: LinkedIn is the over-contact vector this platform replaces; staff-only.
     linkedinUrl: { type: String, select: false },
-    // PRIVATE: the mentor's own Google Meet room. Students only ever receive it as the video link of
-    // a confirmed session with this mentor, never on the profile.
-    meetLink: { type: String, select: false },
   },
   { timestamps: true },
 );
@@ -199,8 +196,6 @@ const availabilityWindowSchema = new Schema(
     startMinute: { type: Number, min: 0, max: 1439, required: true },
     endMinute: { type: Number, min: 1, max: 1440, required: true },
     timezone: { type: String, default: 'Asia/Kolkata' },
-    validFrom: Date,
-    validTo: Date,
   },
   { timestamps: true },
 );

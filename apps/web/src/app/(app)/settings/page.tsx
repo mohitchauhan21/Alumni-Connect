@@ -14,7 +14,7 @@ function Inner() {
   const toast = useToast();
   const params = useSearchParams();
   const { me, refresh } = useAuth();
-  const cal = useApi<{ providers: { provider: string; configured: boolean; connected: boolean }[]; videoProvider: string }>('/calendar/status');
+  const cal = useApi<{ providers: { provider: string; configured: boolean; connected: boolean }[] }>('/calendar/status');
   const [form, setForm] = useState({ name: '', phone: '', timezone: '', email: true, sms: false });
   const [busy, setBusy] = useState(false);
 

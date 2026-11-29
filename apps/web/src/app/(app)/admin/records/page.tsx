@@ -31,7 +31,7 @@ export default function RecordsPage() {
   return (
     <>
       <PageHeader icon={Database} eyebrow="Data" title="Institution records" subtitle="The alumni register that verification claims are matched against. Import from your ERP as CSV." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card title={`Records (${data?.total ?? '…'})`} actions={<input className="input w-56 py-1.5" placeholder="Search name or roll no." value={q} onChange={(e) => setQ(e.target.value)} />}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">

@@ -6,7 +6,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, Building2, Check, ChevronDown, Clock, Download, EyeOff, GraduationCap, KeyRound, Lock, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { LogoMark } from '@/components/Logo';
 import { SpotlightCard, VelocityMarquee } from '@/components/landing/interactive';
 import { SmoothScroll } from '@/components/landing/SmoothScroll';
 import { ScrollRevealText, SplitReveal } from '@/components/landing/text';
@@ -327,26 +326,30 @@ export default function Landing() {
       </section>
 
       {/* ───────────────────────────── CTA */}
-      <section className="px-5 pb-28 sm:px-6 sm:pb-36">
-        <Reveal y={50}>
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] bg-[#0b0b0d] px-6 py-24 text-center text-[#f5f5f7] sm:py-32">
-            <div aria-hidden className="pointer-events-none absolute -left-20 -top-32 h-[420px] w-[420px] rounded-full bg-[#fb923c]/35 blur-[100px] motion-safe:animate-aurora" />
-            <div aria-hidden className="pointer-events-none absolute -bottom-40 right-0 h-[440px] w-[440px] rounded-full bg-[#f43f5e]/35 blur-[110px] motion-safe:animate-aurora-slow" />
-            <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[260px] w-[260px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#F97316]/15 blur-[90px]" />
-            <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]" />
-            <div className="relative">
-              <LogoMark size={60} className="mx-auto motion-safe:animate-float" />
-              <SplitReveal as="h2" text="Give an hour. Change a career." className="mx-auto mt-9 max-w-4xl text-[40px] font-semibold leading-[1.04] tracking-[-0.045em] sm:text-[68px]" />
-              <p className="mx-auto mt-5 max-w-xl text-[18px] text-[#a1a1a6]">Join as a student to find guidance, or as an alumnus to give back — on your terms.</p>
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-                  <Link href="/register" className="btn bg-white px-7 py-3.5 text-[15px] text-[#1d1d1f] hover:bg-white/90">
-                    Create your account <ArrowRight size={16} />
-                  </Link>
-                  <Link href="/contact" className="btn border border-white/20 px-7 py-3.5 text-[15px] text-white/85 hover:border-white/40 hover:text-white">
-                    Talk to us
-                  </Link>
-              </div>
+      <section className="px-5 pb-24 sm:px-6 sm:pb-32">
+        <Reveal y={30}>
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em] text-brand-600">Ready when you are</p>
+            <h2 className="mt-4 text-[36px] font-semibold leading-[1.06] tracking-[-0.045em] text-ink-900 sm:text-[56px]">
+              Give an hour.
+              <br />
+              <span className="text-brand-600">Change a career.</span>
+            </h2>
+            <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-ink-500">Join as a student to find guidance, or as an alumnus to give back, on your terms.</p>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/register" className="btn-primary px-7 py-3.5 text-[15px]">
+                Create your account <ArrowRight size={16} />
+              </Link>
+              <Link href="/register?role=alumnus" className="btn-secondary px-7 py-3.5 text-[15px]">
+                Become a mentor
+              </Link>
             </div>
+            <p className="mt-6 text-[13px] text-ink-400">
+              Free for students · Contact details are never shared ·{' '}
+              <Link href="/contact" className="font-medium text-ink-600 underline-offset-4 hover:text-ink-900 hover:underline">
+                Talk to us
+              </Link>
+            </p>
           </div>
         </Reveal>
       </section>
@@ -398,7 +401,7 @@ const CHAPTERS = [
   {
     kicker: 'Sessions',
     title: 'Every session, one tap away.',
-    body: 'Propose times, confirm, and join by video. Your next session counts down on your dashboard, and Join lights up ten minutes before — in the mentor’s own Google Meet room if they’ve set one. Goals and action items live alongside, and both sides leave feedback after each session.',
+    body: 'Propose times, confirm, and join by video. Your next session counts down on your dashboard, and Join lights up ten minutes before. Goals and action items live alongside, and both sides leave feedback after each session.',
   },
   {
     kicker: 'Reporting',

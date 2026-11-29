@@ -39,7 +39,7 @@ Built for P11, Track J (verified alumni mentorship matching and engagement).
 | For | What they get |
 |---|---|
 | **Students** | A career profile (goals, target roles, interests, help wanted), mentors ranked by fit with plain-language reasons, only mentors with open capacity, requests that are always answered (or expire after 7 days and point to other matches), sessions with a live countdown and a one-tap Join, goals, action items and feedback. |
-| **Alumni mentors** | Verification against the alumni register, hard limits on mentees and open requests, a pause switch, a keyboard-driven inbox (accept or decline in one key), optional session fees, their own Google Meet room, and contact details that are never shown. |
+| **Alumni mentors** | Verification against the alumni register, hard limits on mentees and open requests, a pause switch, a keyboard-driven inbox (accept or decline in one key), optional session fees, and contact details that are never shown. |
 | **Institutions** | A verification queue with field-by-field comparison and an audit trail, weekly engagement health checks with automatic nudges, mentor-load warnings, and programme and placement reports with no personal data. |
 
 **The privacy rule that runs through everything:** alumni contact details (email, phone, LinkedIn) never reach a student, in any API response or socket message. Contact details typed into messages are hidden before they're saved. This is enforced in layers and proved by a test that calls every API route (see [Testing](#testing)). The field-by-field statement is in [`docs/PRIVACY.md`](docs/PRIVACY.md).
@@ -85,7 +85,7 @@ Every demo account uses the password **`Demo@1234`** (set in `apps/api/src/seed/
 | Email | Who | Try this |
 |---|---|---|
 | `student@demo.edu` | Student (Aarav Sharma) | **Find a mentor**: ranked matches with reasons, filters and capacity → open a mentor → **Request mentorship**. Your next session counts down on **Home**. In a mentorship's **Messages**, type an email address: it's hidden. |
-| `mentor@demo.edu` | Verified mentor (Priya Nair) | **Home** has 3 pending requests and 1 open slot. **Accept** one and you're full. **Decline** with a reason, or **Decline all**. **Pause** new requests. **Profile → Video calls** sets your own Google Meet room. **Earnings** shows session fees. |
+| `mentor@demo.edu` | Verified mentor (Priya Nair) | **Home** has 3 pending requests and 1 open slot. **Accept** one and you're full. **Decline** with a reason, or **Decline all**. **Pause** new requests. **Earnings** shows session fees. |
 | `newalumni@demo.edu` | Registered, unverified alumna | **Profile & verification**: submit roll number `2018CS901`, name *Rhea Kapoor*, year 2018, B.Tech, Computer Science & Engineering, date of birth 1996-04-12 → an exact record match. |
 | `aro@demo.edu` | Alumni Relations Officer | **Verification queue** (compare fields, open documents, approve), **Engagement health** (nudge), **Mentor capacity** (overload warnings), **Programme report**. |
 | `placement@demo.edu` | Placement Officer | A read-only programme report, including mentoring ↔ placement correlation. |
@@ -104,7 +104,7 @@ Everything has a working default for local development. The full list, with comm
 | Email (SMTP) | No | Every email is written to `apps/api/outbox/*.json` so you can read it |
 | SMS (Twilio) | No | Written to `apps/api/outbox/` |
 | Google / Outlook calendar | No | Every session has an **.ics** download |
-| Video calls | No | A unique Jitsi room per session, or the mentor's own Google Meet room |
+| Video calls | No | A unique Jitsi room per session |
 | Docker | No | Only for the Docker setups under [Deployment](#deployment) |
 
 **In production** (`NODE_ENV=production`) the API checks its settings at startup and refuses to run if anything required is missing or still a development value, listing exactly what to fix: `JWT_SECRET`, `MONGODB_URI`, `DATA_ENCRYPTION_KEY`, `COOKIE_SECURE=true`, `https://` values for `WEB_ORIGIN` and `PUBLIC_API_URL`, and email (`SMTP_URL`, `MAIL_FROM`) unless `HOSTED_DEMO=true`.
@@ -133,8 +133,6 @@ Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM`. People opt in u
 ### Video calls
 
 - **Default:** every confirmed session gets its own Jitsi Meet room. No account needed.
-- **A mentor's own Google Meet room:** under **Profile → Video calls**, a mentor pastes a link like `meet.google.com/abc-defg-hij`. Sessions they confirm use it, and saving it updates their upcoming sessions; clearing it gives those sessions fresh Jitsi rooms. Only real Meet room codes are accepted, and the link stays private: students only receive it as the join link of their own confirmed sessions.
-- **Generated Google Meet links:** with Google Calendar connected (below) and `VIDEO_PROVIDER=google_meet`, sessions get a Meet link created in the participant's calendar.
 
 ### Google sign-in and Google Calendar
 
@@ -248,6 +246,7 @@ npm test
 |---|---|---|
 | Alumni contact data never reaches a student | `privacy.test.ts` | Loads the full demo data, **lists every route from the Express router**, and calls each one as a student with real ids. It also runs whole flows (request, withdraw, propose, book, complete, cancel, end), pages through matching for all 60 mentors, opens every profile and listens to Socket.IO, searching every payload for every alumni email, phone number and LinkedIn URL. A new route without coverage fails the test. |
 | Capacity can't be exceeded under concurrency | `capacity.test.ts` | Rounds of simultaneous accepts, parallel HTTP accepts, one request accepted five times at once, pause, end-then-reaccept, lowering the limit. |
+| Waitlist, ratings, offerings, free slots, recap | `newFeatures.test.ts` | Ratings appear only from three students; offering filter; waitlist rules and one-time notice; availability cut into free slots (timezone, booked times hidden); recap with summary and open actions. |
 | Throttling is enforced and configurable | `throttle.test.ts` | Pending and period limits, admin-set limits, concurrent requests, duplicates, cooldown, the mentor inbox limit. |
 | Expiry is correct | `expiry.test.ts` | The exact `expiresAt` boundary, only pending requests touched, idempotent and concurrent sweeps, accept-after-expiry refused. |
 | Background jobs on demand | `jobs.test.ts` | The job address is off without `CRON_SECRET`, refuses a missing or wrong key even with the scheduler's header, and runs the right jobs with the right key. |
@@ -256,7 +255,6 @@ npm test
 | Documents and production settings | `storage.test.ts` | Content-based file checks, private storage, staff-only streaming, unsafe production settings refused, the hosted-demo rules. |
 | Paid sessions | `payments.test.ts` | Holds, payment, refunds, card numbers refused, the fee cap, Razorpay signatures and webhooks against a stand-in Razorpay. |
 | Download my data, delete my account | `dataRights.test.ts` | Exports hold only your own records; deletion erases what it should and keeps what others or the law need. |
-| A mentor's own Meet room | `meetLink.test.ts` | Link shapes normalised, non-Meet links refused, private to the mentor, used for new sessions and applied to upcoming ones. |
 | Next meeting | `sessionPass.test.ts` | Each participant gets their soonest meeting and its link; staff never get meeting links. |
 | Matching, verification, engagement, sessions, analytics, audit fixes | `domain.test.ts`, `audit.test.ts` | Ranking and reasons, record matching with an audit trail, engagement nudges, booking rules, double-booking prevention, role access. |
 

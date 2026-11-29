@@ -90,7 +90,7 @@ export function availabilityView(w: Doc) {
  * The mentor card shown to students (discovery, matching, profile page, mentorship header).
  * Allowlist — see docs/PRIVACY.md §2.
  */
-export function mentorPublic(a: Doc, extra?: { capacity?: Doc; availability?: Doc[]; match?: { score: number; reasons: string[]; breakdown?: Record<string, number> } }) {
+export function mentorPublic(a: Doc, extra?: { rating?: { avg: number; count: number } | null; capacity?: Doc; availability?: Doc[]; match?: { score: number; reasons: string[]; breakdown?: Record<string, number> } }) {
   if (!a) return null;
   const u = a.user && typeof a.user === 'object' ? a.user : null;
   return {
@@ -109,6 +109,8 @@ export function mentorPublic(a: Doc, extra?: { capacity?: Doc; availability?: Do
     bio: txt(a.bio),
     expertise: tags(a.expertise),
     mentoringAreas: a.mentoringAreas ?? [],
+    offerings: a.offerings ?? [],
+    rating: extra?.rating ?? null,
     languages: txts(a.languages),
     sessionFee: typeof a.sessionFee === 'number' ? a.sessionFee : 0,
     capacity: extra?.capacity !== undefined ? capacityView(extra.capacity) : undefined,
@@ -127,7 +129,6 @@ export function mentorSelf(a: Doc, user: Doc) {
     mentorOptIn: a.mentorOptIn,
     rollNumber: a.rollNumber ?? null,
     linkedinUrl: a.linkedinUrl ?? null,
-    meetLink: a.meetLink ?? null,
     user: selfUser(user),
   };
 }
@@ -380,7 +381,7 @@ export function findPrivacyViolations(payload: unknown, viewer: Viewer | null): 
       const p = `${path}.${k}`;
       if (ALWAYS_FORBIDDEN.has(k) && v != null) violations.push(p);
       else if (!staffContact && CONTACT_KEYS.has(k) && typeof v === 'string' && v !== '' && !own.has(v.toLowerCase())) violations.push(p);
-      else if (viewer?.role === 'student' && (k === 'linkedinUrl' || k === 'meetLink' || k === 'mentorPrivateNotes' || k === 'contact') && v != null) violations.push(p);
+      else if (viewer?.role === 'student' && (k === 'linkedinUrl' || k === 'mentorPrivateNotes' || k === 'contact') && v != null) violations.push(p);
       else walk(v, p, depth + 1);
     }
   };

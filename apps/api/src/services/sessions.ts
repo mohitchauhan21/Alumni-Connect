@@ -1,7 +1,6 @@
-import { env } from '../config/env.js';
 import { HOUR_MS, type Clock, systemClock } from '../lib/clock.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
-import { Alumnus, CalendarConnection, Mentorship, Payment, Session } from '../models/index.js';
+import { ActionItem, Alumnus, CalendarConnection, Mentorship, Payment, Session } from '../models/index.js';
 import type { Viewer } from '../serializers/index.js';
 import { mentorshipAccess, touchMentorship, type MentorshipAccess } from './access.js';
 import { audit } from './audit.js';
@@ -121,20 +120,16 @@ export async function confirmSession(viewer: Viewer, acc: MentorshipAccess, s: I
   s.videoLink = jitsiLink();
 
   // Calendar sync for each participant who connected a calendar (own calendar, no attendee list).
-  const ev = { title: s.title ?? 'Mentoring session', description: s.agenda ?? 'Alumni mentoring session', start: slot.start, end: slot.end, videoLink: s.videoLink, wantMeet: env.videoProvider === 'google_meet' };
+  const ev = { title: s.title ?? 'Mentoring session', description: s.agenda ?? 'Alumni mentoring session', start: slot.start, end: slot.end, videoLink: s.videoLink };
   const conns = await CalendarConnection.find({ user: { $in: [acc.mentorUserId, acc.studentUserId] } }).lean();
   const external: any[] = [];
   for (const c of conns) {
     const r = await createExternalEvent(String(c.user), c.provider as Provider, ev);
     if (r) {
       external.push({ provider: c.provider, userId: c.user, eventId: r.eventId });
-      if (r.meetLink && env.videoProvider === 'google_meet') s.videoLink = r.meetLink;
     }
   }
   s.externalEvents = external as any;
-  // The mentor's own Google Meet room, when they've set one, wins over a generated link.
-  const mentor = await Alumnus.findById(acc.mentorship.alumnus).select('+meetLink').lean();
-  if (mentor?.meetLink) s.videoLink = mentor.meetLink;
   await s.save();
   await touchMentorship(acc.mentorship._id, clock());
   await audit(viewer, 'session.scheduled', 'Session', s._id);
@@ -237,8 +232,25 @@ export async function completeSession(
         link: `/mentorships/${mentorshipId}?tab=feedback&session=${s._id}`,
       }, { email: false });
     }
+    await sendSessionRecap(acc, s);
   }
   return s;
+}
+
+/**
+ * After a held session, the student gets the mentor's summary and the open action items in one place,
+ * so the call ends with a visible outcome. Nothing is sent when the mentor wrote no summary and nothing is open.
+ */
+export async function sendSessionRecap(acc: MentorshipAccess, s: InstanceType<typeof Session>) {
+  const items = await ActionItem.find({ mentorship: acc.mentorship._id, status: 'open' }).sort({ dueDate: 1, createdAt: 1 }).limit(8).lean();
+  if (!s.summary && !items.length) return;
+  const due = (d?: Date | null) => (d ? ` (due ${d.toISOString().slice(0, 10)})` : '');
+  const next = items.length ? `\n\nNext steps:\n${items.map((a) => `• ${a.title} — ${a.assignee === 'mentor' ? 'mentor' : 'you'}${due(a.dueDate)}`).join('\n')}` : '';
+  await notify(acc.studentUserId, 'session_recap', {
+    title: `Recap: ${s.title ?? 'your mentoring session'}`,
+    body: `${s.summary ? `${s.summary}` : 'Your session has been logged.'}${next}`,
+    link: `/mentorships/${String(acc.mentorship._id)}?tab=goals`,
+  });
 }
 
 /** Reminder job (every 5 minutes): 24h and 1h reminders for scheduled sessions. */

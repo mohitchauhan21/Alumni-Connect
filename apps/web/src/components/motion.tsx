@@ -96,7 +96,7 @@ export function CountUp({ value, decimals, suffix = '', prefix = '' }: { value: 
 }
 
 /** Circular animated score ring (match score, health). */
-export function Ring({ value, size = 52, stroke = 5, label, tone = 'brand' }: { value: number; size?: number; stroke?: number; label?: string; tone?: 'brand' | 'amber' | 'red' }) {
+export function Ring({ value, size = 52, stroke = 5, label, suffix, tone = 'brand' }: { value: number; size?: number; stroke?: number; label?: string; suffix?: string; tone?: 'brand' | 'amber' | 'red' }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const color = tone === 'amber' ? '#ff9f0a' : tone === 'red' ? '#ff453a' : 'var(--color-primary)';
@@ -120,8 +120,9 @@ export function Ring({ value, size = 52, stroke = 5, label, tone = 'brand' }: { 
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="text-sm font-semibold tabular-nums tracking-[-0.02em] text-ink-900">
+        <span className={`${suffix ? 'text-[12.5px]' : 'text-sm'} font-semibold tabular-nums tracking-[-0.02em] text-ink-900`}>
           <CountUp value={value} />
+          {suffix}
         </span>
         {label && <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-ink-500">{label}</span>}
       </div>

@@ -1,14 +1,14 @@
 'use client';
-import { ArrowLeft, Clock, Languages, Sparkles } from 'lucide-react';
+import { ArrowLeft, BellRing, Clock, Languages, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Chips, EducationIcon, ExperienceIcon, ProfileEntry, ProfileHeader, ProfileSection } from '@/components/Profile';
 import { Bar, CapacityMeter, ErrorBox, Field, Modal, PageLoader, Spinner, useToast } from '@/components/ui';
 import { inr, usePaymentConfig } from '@/lib/payments';
-import { ApiError, post } from '@/lib/api';
+import { ApiError, del, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { AREA_LABELS, DAYS, fmtDate, minutesToTime } from '@/lib/format';
+import { AREA_LABELS, DAYS, OFFERING_LABELS, fmtDate, minutesToTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { CareerGoal, Mentor } from '@/lib/types';
 
@@ -20,7 +20,7 @@ export default function MentorProfile() {
   const router = useRouter();
   const toast = useToast();
   const { me } = useAuth();
-  const { data, loading, error, reload } = useApi<{ mentor: Mentor; accepting: boolean; requestState?: { pendingRequestId: string | null; mentorshipId: string | null; cooldownUntil: string | null } }>(`/mentors/${id}`);
+  const { data, loading, error, reload } = useApi<{ mentor: Mentor; accepting: boolean; requestState?: { pendingRequestId: string | null; mentorshipId: string | null; cooldownUntil: string | null; onWaitlist?: boolean } }>(`/mentors/${id}`);
   const pay = usePaymentConfig();
   const student = useApi<{ profile: { goals: CareerGoal[] }; throttle: any }>(me?.user.role === 'student' ? '/students/me' : null);
   const [open, setOpen] = useState(false);
@@ -55,6 +55,29 @@ export default function MentorProfile() {
     }
   }
 
+  async function toggleWaitlist() {
+    setBusy(true);
+    try {
+      if (rs?.onWaitlist) {
+        await del(`/mentors/${m.id}/waitlist`);
+        toast('You left the waitlist.');
+      } else {
+        await post(`/mentors/${m.id}/waitlist`);
+        toast(`You’re on the waitlist. We’ll tell you when ${first} has a place.`);
+      }
+      reload();
+    } catch (e) {
+      toast((e as ApiError).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const waitlistButton = (
+    <button className={rs?.onWaitlist ? 'btn-secondary px-5' : 'btn-primary px-5'} onClick={toggleWaitlist} disabled={busy}>
+      <BellRing size={15} /> {rs?.onWaitlist ? 'On the waitlist · Leave' : 'Notify me when a place opens'}
+    </button>
+  );
+
   // The primary action, LinkedIn's "Connect" spot.
   const action = !isStudent ? null : rs?.mentorshipId ? (
     <Link href={`/mentorships/${rs.mentorshipId}`} className="btn-primary px-5">
@@ -62,7 +85,9 @@ export default function MentorProfile() {
     </Link>
   ) : rs?.pendingRequestId ? (
     <span className="btn-secondary cursor-default px-5">Request sent</span>
-  ) : rs?.cooldownUntil || !data.accepting || throttled ? null : (
+  ) : rs?.cooldownUntil || throttled ? null : !data.accepting ? (
+    waitlistButton
+  ) : (
     <button className="btn-primary px-5" onClick={() => setOpen(true)}>
       Request mentorship
     </button>
@@ -74,7 +99,9 @@ export default function MentorProfile() {
       : rs?.cooldownUntil
         ? `${first} wasn’t available recently. You can ask again after ${fmtDate(rs.cooldownUntil)} — meanwhile, try your other matches.`
         : !rs?.mentorshipId && !data.accepting
-          ? `${first} isn’t taking new mentees right now.`
+          ? rs?.onWaitlist
+            ? `${first} isn’t taking new mentees right now. You’re on the waitlist and we’ll tell you as soon as a place opens.`
+            : `${first} isn’t taking new mentees right now. Join the waitlist to hear when a place opens.`
           : !rs?.mentorshipId && throttled
             ? 'You’ve reached your request limit. Wait for a reply or withdraw a pending request first.'
             : null;
@@ -132,6 +159,12 @@ export default function MentorProfile() {
             <Chips items={m.expertise.map((x) => x.name)} />
           </ProfileSection>
 
+          {(m.offerings ?? []).length > 0 && (
+            <ProfileSection title="Can help with">
+              <Chips items={(m.offerings ?? []).map((o) => OFFERING_LABELS[o] ?? o)} />
+            </ProfileSection>
+          )}
+
           <ProfileSection title="Mentoring">
             <p className="mb-3 text-[13px] font-medium text-ink-500">Can help with</p>
             <Chips items={m.mentoringAreas.map((a) => AREA_LABELS[a] ?? a)} tone="accent" />
@@ -179,7 +212,7 @@ export default function MentorProfile() {
                 <p className="text-[14px] text-ink-400">Not published</p>
               )}
             </div>
-            {isStudent && action && !rs?.mentorshipId && !rs?.pendingRequestId && (
+            {isStudent && action && data.accepting && !rs?.mentorshipId && !rs?.pendingRequestId && (
               <div className="mt-6">
                 <button className="btn-primary w-full" onClick={() => setOpen(true)}>
                   Request mentorship

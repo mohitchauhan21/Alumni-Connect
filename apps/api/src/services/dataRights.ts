@@ -21,6 +21,7 @@ import {
   StudentProfile,
   User,
   VerificationRequest,
+  Waitlist,
 } from '../models/index.js';
 import {
   actionItemView,
@@ -75,7 +76,7 @@ export async function exportMyData(viewer: Viewer) {
       mentorshipFilter = { student: p._id };
     }
   } else if (viewer.role === 'alumnus') {
-    const a = await Alumnus.findOne({ user: viewer.id }).select('+linkedinUrl +meetLink').populate('expertise').lean();
+    const a = await Alumnus.findOne({ user: viewer.id }).select('+linkedinUrl').populate('expertise').lean();
     if (a) {
       out.profile = mentorSelf(a, user);
       out.capacity = capacityView(await MentorCapacity.findOne({ alumnus: a._id }).lean());
@@ -174,12 +175,13 @@ export async function deleteMyAccount(viewer: Viewer, input: { confirm: string; 
   }
 
   // 4. Account-level data, then the account itself becomes an anonymous placeholder.
+  if (profile) await Waitlist.deleteMany(viewer.role === 'student' ? { student: profile._id } : { alumnus: profile._id });
   await Promise.all([Notification.deleteMany({ user: viewer.id }), CalendarConnection.deleteMany({ user: viewer.id }), AuthToken.deleteMany({ user: viewer.id })]);
   await User.updateOne(
     { _id: viewer.id },
     {
       $set: { name: 'Deleted user', email: `deleted-${viewer.id}@deleted.invalid`, status: 'deleted', deletedAt: new Date(), mfaEnabled: false, 'notificationPrefs.email': false, 'notificationPrefs.sms': false },
-      $unset: { phone: 1, passwordHash: 1, googleSub: 1, avatarUrl: 1, emailVerifiedAt: 1, mfaSecret: 1, mfaPendingSecret: 1, mfaLastStep: 1, mfaRecoveryCodes: 1, mfaFailures: 1, mfaLockedUntil: 1, razorpayCustomerId: 1, lastLoginAt: 1, lastActiveAt: 1 },
+      $unset: { phone: 1, passwordHash: 1, googleSub: 1, avatarUrl: 1, emailVerifiedAt: 1, mfaSecret: 1, mfaPendingSecret: 1, mfaLastStep: 1, mfaRecoveryCodes: 1, mfaFailures: 1, mfaLockedUntil: 1, razorpayCustomerId: 1, lastLoginAt: 1 },
       $inc: { tokenVersion: 1 }, // signs out every session
     },
   );

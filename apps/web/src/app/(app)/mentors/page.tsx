@@ -5,12 +5,12 @@ import { MentorCard } from '@/components/MentorCard';
 import { Stagger, StaggerItem } from '@/components/motion';
 import { EmptyState, ErrorBox, PageHeader, Spinner, cx } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { AREA_LABELS } from '@/lib/format';
+import { AREA_LABELS, OFFERING_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { Mentor } from '@/lib/types';
 
 type Facet = { value: string; count: number };
-type Res = { total: number; mentors: Mentor[]; facets: { industries: Facet[]; departments: Facet[]; areas: Facet[]; tags: Facet[] } };
+type Res = { total: number; mentors: Mentor[]; facets: { industries: Facet[]; departments: Facet[]; areas: Facet[]; offerings?: Facet[]; tags: Facet[] } };
 
 export default function DiscoverPage() {
   const { me } = useAuth();
@@ -19,6 +19,7 @@ export default function DiscoverPage() {
   const [debouncedQ, setDebouncedQ] = useState('');
   const [industries, setIndustries] = useState<string[]>([]);
   const [areas, setAreas] = useState<string[]>([]);
+  const [offerings, setOfferings] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [department, setDepartment] = useState('');
   const [minYears, setMinYears] = useState('');
@@ -34,13 +35,14 @@ export default function DiscoverPage() {
   }, [q]);
   useEffect(() => {
     setPage(0);
-  }, [debouncedQ, industries, areas, tags, department, minYears, hasCapacity, sort]);
+  }, [debouncedQ, industries, areas, offerings, tags, department, minYears, hasCapacity, sort]);
 
   const qs = useMemo(() => {
     const p = new URLSearchParams();
     if (debouncedQ) p.set('q', debouncedQ);
     if (industries.length) p.set('industries', industries.join(','));
     if (areas.length) p.set('areas', areas.join(','));
+    if (offerings.length) p.set('offerings', offerings.join(','));
     if (tags.length) p.set('tags', tags.join(','));
     if (department) p.set('department', department);
     if (minYears) p.set('minYears', minYears);
@@ -49,11 +51,11 @@ export default function DiscoverPage() {
     p.set('limit', String(limit));
     p.set('offset', String(page * limit));
     return p.toString();
-  }, [debouncedQ, industries, areas, tags, department, minYears, hasCapacity, sort, page]);
+  }, [debouncedQ, industries, areas, offerings, tags, department, minYears, hasCapacity, sort, page]);
 
   const { data, loading, error } = useApi<Res>(`/mentors/search?${qs}`);
   const toggle = (arr: string[], set: (v: string[]) => void, v: string) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const activeFilters = industries.length + areas.length + tags.length + (department ? 1 : 0) + (minYears ? 1 : 0);
+  const activeFilters = industries.length + areas.length + offerings.length + tags.length + (department ? 1 : 0) + (minYears ? 1 : 0);
 
   const FacetGroup = ({ title, items, value, onToggle, label }: { title: string; items: Facet[]; value: string[]; onToggle: (v: string) => void; label?: (v: string) => string }) => (
     <div>
@@ -108,6 +110,7 @@ export default function DiscoverPage() {
             {[
               ...industries.map((v) => ({ k: `i-${v}`, label: v, clear: () => setIndustries(industries.filter((x) => x !== v)) })),
               ...areas.map((v) => ({ k: `a-${v}`, label: AREA_LABELS[v] ?? v, clear: () => setAreas(areas.filter((x) => x !== v)) })),
+              ...offerings.map((v) => ({ k: `o-${v}`, label: OFFERING_LABELS[v] ?? v, clear: () => setOfferings(offerings.filter((x) => x !== v)) })),
               ...tags.map((v) => ({ k: `t-${v}`, label: v, clear: () => setTags(tags.filter((x) => x !== v)) })),
               ...(department ? [{ k: 'd', label: department, clear: () => setDepartment('') }] : []),
               ...(minYears ? [{ k: 'y', label: `${minYears}+ years`, clear: () => setMinYears('') }] : []),
@@ -145,6 +148,7 @@ export default function DiscoverPage() {
             <>
               <FacetGroup title="Industry" items={data.facets.industries} value={industries} onToggle={(v) => toggle(industries, setIndustries, v)} />
               <FacetGroup title="Mentoring areas" items={data.facets.areas} value={areas} onToggle={(v) => toggle(areas, setAreas, v)} label={(v) => AREA_LABELS[v] ?? v} />
+              <FacetGroup title="Help offered" items={data.facets.offerings ?? []} value={offerings} onToggle={(v) => toggle(offerings, setOfferings, v)} label={(v) => OFFERING_LABELS[v] ?? v} />
               <FacetGroup title="Expertise" items={data.facets.tags} value={tags} onToggle={(v) => toggle(tags, setTags, v)} />
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Department</h3>

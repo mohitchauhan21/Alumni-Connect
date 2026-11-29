@@ -10,6 +10,15 @@ export const AREA_LABELS: Record<string, string> = {
   leadership: 'Leadership',
 };
 
+export const OFFERING_LABELS: Record<string, string> = {
+  referrals: 'Referrals',
+  mock_interviews: 'Mock interviews',
+  portfolio_review: 'Portfolio review',
+  project_guidance: 'Project guidance',
+  career_switch: 'Career switch advice',
+  salary_negotiation: 'Salary negotiation',
+};
+
 export const DECLINE_LABELS: Record<string, string> = {
   at_capacity: "I'm at capacity right now",
   not_my_expertise: "Not my area of expertise",

@@ -1,10 +1,10 @@
 'use client';
-import { motion, useAnimationFrame, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, useVelocity } from 'framer-motion';
+import { motion, useAnimationFrame, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 
 /*
- * Pointer and scroll interactions for the landing page, adapted from React Bits
- * (github.com/DavidHDev/react-bits, MIT — see components/reactbits/LICENSE.md): ScrollVelocity
+ * Pointer interactions for the landing page, adapted from React Bits
+ * (github.com/DavidHDev/react-bits, MIT — see components/reactbits/LICENSE.md): a marquee
  * and SpotlightCard, trimmed to what this page uses and fitted to the site's tokens.
  */
 
@@ -14,25 +14,18 @@ const wrap = (min: number, max: number, v: number) => {
 };
 
 /**
- * A band of text that drifts sideways and speeds up (and flips direction) with your scroll.
- * Four copies wrap seamlessly: moving by 25% of the strip equals exactly one copy.
+ * A band of text that drifts sideways at one steady, unhurried pace (it does not react to scrolling), so the
+ * words stay easy to read. Four copies wrap seamlessly: moving by 25% of the strip equals exactly one copy.
  */
-export function VelocityMarquee({ items, speed = 2.2, reverse = false, className = '' }: { items: string[]; speed?: number; reverse?: boolean; className?: string }) {
+export function VelocityMarquee({ items, speed = 0.7, reverse = false, className = '' }: { items: string[]; speed?: number; reverse?: boolean; className?: string }) {
   const reduce = useReducedMotion();
   const base = useMotionValue(0);
-  const { scrollY } = useScroll();
-  const velocity = useSpring(useVelocity(scrollY), { damping: 50, stiffness: 400 });
-  const boost = useTransform(velocity, [0, 1000], [0, 4], { clamp: false });
   const x = useTransform(base, (v) => `${wrap(-25, 0, v)}%`);
-  const dir = useRef(reverse ? 1 : -1);
+  const dir = reverse ? 1 : -1;
 
   useAnimationFrame((_, delta) => {
     if (reduce) return;
-    const b = boost.get();
-    if (b < 0) dir.current = reverse ? -1 : 1;
-    else if (b > 0) dir.current = reverse ? 1 : -1;
-    const step = dir.current * speed * (delta / 1000);
-    base.set(base.get() + step + step * Math.abs(b));
+    base.set(base.get() + dir * speed * (Math.min(delta, 50) / 1000));
   });
 
   const run = items.flatMap((t) => [t, '✦']);

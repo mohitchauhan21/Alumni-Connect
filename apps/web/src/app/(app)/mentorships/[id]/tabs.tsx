@@ -1,5 +1,5 @@
 'use client';
-import { Receipt } from 'lucide-react';
+import { CalendarDays, Check, Circle, Lightbulb, Receipt } from 'lucide-react';
 import { SessionCountdown } from '@/components/SessionCountdown';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,49 @@ import { getSocket } from '@/lib/socket';
 import type { CareerGoal, Mentorship, SessionT } from '@/lib/types';
 
 type Role = 'student' | 'mentor' | 'staff';
+
+/* -------------------------------------------------------------- first session */
+const FIRST_SESSION_QUESTIONS = [
+  'What did your first two years in this field actually look like?',
+  'Which skills mattered most when you were starting out, and which ones were overrated?',
+  'Looking at my goals, what would you work on first if you were me?',
+  'What do you wish someone had told you before your first job?',
+  'Could you look at my resume or a project and tell me what stands out?',
+];
+
+/** A short checklist and question ideas for a student who hasn't had a session yet. */
+function FirstSessionGuide({ goals, onGo, mentorName }: { goals: number; onGo: (t: string) => void; mentorName: string }) {
+  const steps = [
+    { done: false, label: `Say hello to ${mentorName} in Messages`, tab: 'messages' },
+    { done: goals > 0, label: 'Add one goal you want to work towards together', tab: 'goals' },
+    { done: false, label: 'Propose two or three times for a first session', tab: 'sessions' },
+  ];
+  return (
+    <Card title="Making your first session count">
+      <ul className="space-y-1.5">
+        {steps.map((st) => (
+          <li key={st.label}>
+            <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink-900/[0.04]" onClick={() => onGo(st.tab)}>
+              {st.done ? <Check size={16} className="text-ok-600" /> : <Circle size={16} className="text-ink-300" />}
+              <span className={st.done ? 'text-ink-500 line-through' : 'text-ink-800'}>{st.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 rounded-xl bg-ink-900/[0.03] p-4">
+        <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-700">
+          <Lightbulb size={14} className="text-amber-500" /> Not sure what to ask? Try one of these
+        </p>
+        <ul className="list-disc space-y-1 pl-5 text-[13.5px] leading-relaxed text-ink-700">
+          {FIRST_SESSION_QUESTIONS.map((q) => (
+            <li key={q}>{q}</li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[12.5px] text-ink-500">Send two or three questions ahead of the call so your mentor can think about them. Mentors give their best advice when they know what you need.</p>
+      </div>
+    </Card>
+  );
+}
 
 /* -------------------------------------------------------------- overview */
 export function OverviewTab({ m, careerGoals, stats, onGo }: { m: Mentorship; careerGoals: CareerGoal[]; stats: { sessionsCompleted: number; goals: number; openActions: number }; onGo: (t: string) => void }) {
@@ -35,6 +78,7 @@ export function OverviewTab({ m, careerGoals, stats, onGo }: { m: Mentorship; ca
             <div className="text-xs text-ink-500">open actions</div>
           </button>
         </div>
+        {m.viewerRole === 'student' && m.status === 'active' && stats.sessionsCompleted === 0 && <FirstSessionGuide goals={stats.goals} onGo={onGo} mentorName={m.mentor.name.split(' ')[0]} />}
         <Card title="Student's career goals">
           {careerGoals.length ? (
             <ul className="space-y-2">
@@ -89,6 +133,18 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
   const { data, reload } = useApi<{ sessions: SessionT[] }>(`/mentorships/${id}/sessions`);
   const [proposing, setProposing] = useState(false);
   const [slots, setSlots] = useState<{ date: string; time: string; duration: number }[]>([{ date: '', time: '19:00', duration: 45 }]);
+  const [mode, setMode] = useState<'available' | 'custom'>('available');
+  const [duration, setDuration] = useState(45);
+  const [picked, setPicked] = useState<string[]>([]);
+  const free = useApi<{ hasAvailability: boolean; slots: { start: string; end: string }[] }>(proposing ? `/mentorships/${id}/free-slots?minutes=${duration}&days=14` : null);
+  const useCustom = mode === 'custom' || (!!free.data && !free.data.hasAvailability);
+  const canSend = useCustom ? slots.some((x) => x.date) : picked.length > 0;
+  const slotDays = new Map<string, { start: string; end: string }[]>();
+  for (const sl of free.data?.slots ?? []) {
+    const k = new Date(sl.start).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    (slotDays.get(k) ?? slotDays.set(k, []).get(k)!).push(sl);
+  }
+  const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
   const [title, setTitle] = useState('Mentoring session');
   const [agenda, setAgenda] = useState('');
   const [logging, setLogging] = useState<SessionT | null>(null);
@@ -102,15 +158,18 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
       const body = {
         title,
         agenda: agenda || undefined,
-        slots: slots.filter((s) => s.date).map((s) => {
-          const start = new Date(`${s.date}T${s.time}`);
-          return { start: start.toISOString(), end: new Date(start.getTime() + s.duration * 60000).toISOString() };
-        }),
+        slots: useCustom
+          ? slots.filter((s) => s.date).map((s) => {
+              const start = new Date(`${s.date}T${s.time}`);
+              return { start: start.toISOString(), end: new Date(start.getTime() + s.duration * 60000).toISOString() };
+            })
+          : picked.map((p) => ({ start: p, end: new Date(new Date(p).getTime() + duration * 60000).toISOString() })),
       };
       await post(`/mentorships/${id}/sessions`, body);
       toast('Times proposed — waiting for the other person to pick one.');
       setProposing(false);
       setSlots([{ date: '', time: '19:00', duration: 45 }]);
+      setPicked([]);
       setAgenda('');
       reload();
     } catch (e: any) {
@@ -358,34 +417,91 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
         onPaid={() => reload()}
       />
 
-      <Modal open={proposing} onClose={() => setProposing(false)} title="Propose session times" footer={<><button className="btn-secondary" onClick={() => setProposing(false)}>Cancel</button><button className="btn-primary" onClick={propose} disabled={busy || !slots.some((s) => s.date)}>{busy && <Spinner />} Send proposal</button></>}>
+      <Modal open={proposing} onClose={() => setProposing(false)} title="Propose session times" footer={<><button className="btn-secondary" onClick={() => setProposing(false)}>Cancel</button><button className="btn-primary" onClick={propose} disabled={busy || !canSend}>{busy && <Spinner />} Send proposal</button></>}>
         <div className="space-y-4">
           <Field label="Title">
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <div>
-            <span className="label">Time options (up to 5)</span>
-            <div className="space-y-2">
-              {slots.map((s, i) => (
-                <div key={i} className="flex flex-wrap gap-2">
-                  <input type="date" className="input w-40" value={s.date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))} />
-                  <input type="time" className="input w-28" value={s.time} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))} />
-                  <select className="input w-28" value={s.duration} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, duration: Number(e.target.value) } : x)))}>
-                    {[30, 45, 60, 90].map((d) => (
-                      <option key={d} value={d}>
-                        {d} min
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          {free.data?.hasAvailability && (
+            <div className="inline-flex rounded-lg bg-ink-900/[0.05] p-0.5 text-[13px]">
+              {(['available', 'custom'] as const).map((k) => (
+                <button key={k} type="button" onClick={() => setMode(k)} className={cx('rounded-md px-3 py-1.5 font-medium transition-colors', (k === 'custom') === useCustom ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800')}>
+                  {k === 'available' ? 'From their availability' : 'Pick my own times'}
+                </button>
               ))}
             </div>
-            {slots.length < 5 && (
-              <button className="btn-ghost mt-2 px-0 text-sm" onClick={() => setSlots([...slots, { date: '', time: '19:00', duration: 45 }])}>
-                + Add another option
-              </button>
-            )}
-          </div>
+          )}
+          {!useCustom ? (
+            <div>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <span className="label mb-0">Choose up to 5 times ({picked.length} picked)</span>
+                <select className="input w-28 py-1.5" value={duration} onChange={(e) => (setDuration(Number(e.target.value)), setPicked([]))} aria-label="Session length">
+                  {[30, 45, 60, 90].map((d) => (
+                    <option key={d} value={d}>
+                      {d} min
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {free.loading && !free.data ? (
+                <p className="muted">Looking at the calendar…</p>
+              ) : slotDays.size === 0 ? (
+                <p className="muted">No free times in the next two weeks. Switch to “Pick my own times”.</p>
+              ) : (
+                <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+                  {[...slotDays.entries()].map(([day, list]) => (
+                    <div key={day}>
+                      <p className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-medium text-ink-600">
+                        <CalendarDays size={13} /> {day}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {list.map((sl) => {
+                          const on = picked.includes(sl.start);
+                          return (
+                            <button
+                              key={sl.start}
+                              type="button"
+                              aria-pressed={on}
+                              disabled={!on && picked.length >= 5}
+                              onClick={() => setPicked(on ? picked.filter((x) => x !== sl.start) : [...picked, sl.start])}
+                              className={cx('rounded-lg border px-3 py-1.5 text-[13px] font-medium tabular-nums transition-colors disabled:opacity-40', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-[color:var(--line-strong)] text-ink-700 hover:border-ink-400')}
+                            >
+                              {clock(sl.start)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="mt-2 text-[12px] text-ink-500">These are times your mentor has published as free, shown in your own time zone. Times already booked are hidden.</p>
+            </div>
+          ) : (
+            <div>
+              <span className="label">Time options (up to 5)</span>
+              <div className="space-y-2">
+                {slots.map((s, i) => (
+                  <div key={i} className="flex flex-wrap gap-2">
+                    <input type="date" className="input w-40" value={s.date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))} />
+                    <input type="time" className="input w-28" value={s.time} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))} />
+                    <select className="input w-28" value={s.duration} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, duration: Number(e.target.value) } : x)))}>
+                      {[30, 45, 60, 90].map((d) => (
+                        <option key={d} value={d}>
+                          {d} min
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              {slots.length < 5 && (
+                <button className="btn-ghost mt-2 px-0 text-sm" onClick={() => setSlots([...slots, { date: '', time: '19:00', duration: 45 }])}>
+                  + Add another option
+                </button>
+              )}
+            </div>
+          )}
           <Field label="Agenda (optional)">
             <textarea className="input" value={agenda} onChange={(e) => setAgenda(e.target.value)} placeholder="What would you like to cover?" />
           </Field>
@@ -451,7 +567,7 @@ export function GoalsTab({ id, role, active, careerGoals }: { id: string; role: 
         <ul className="space-y-3">
           {goals.map((g) => (
             <li key={g.id} className="rounded-lg border border-ink-100 p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-col items-start gap-2">
                 <div>
                   <div className={cx('font-medium', g.status === 'achieved' && 'text-brand-700')}>{g.title}</div>
                   {g.targetDate && <div className="text-xs text-ink-500">Target {fmtDate(g.targetDate)}</div>}
@@ -499,7 +615,7 @@ export function GoalsTab({ id, role, active, careerGoals }: { id: string; role: 
             <li key={a.id} className="flex items-start gap-3">
               <input type="checkbox" className="mt-1 rounded text-brand-600" checked={a.status === 'done'} disabled={!canEdit} onChange={() => toggleAction(a)} aria-label={`Mark ${a.title} done`} />
               <div className="flex-1">
-                <div className={cx('text-sm', a.status === 'done' && 'text-ink-400 line-through')}>{a.title}</div>
+                <div className={cx('text-sm', a.status === 'done' && 'text-ink-500 line-through decoration-ink-400')}>{a.title}</div>
                 <div className="text-xs text-ink-500">
                   {a.assignee === 'mentor' ? 'Mentor' : 'Student'}
                   {a.dueDate && <span className={cx(overdue(a) && 'font-medium text-red-700')}> · due {fmtDate(a.dueDate)}</span>}

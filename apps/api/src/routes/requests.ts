@@ -41,15 +41,6 @@ r.get(
   }),
 );
 
-r.get(
-  '/throttle',
-  requireRole('student'),
-  ah(async (req, res) => {
-    const p = await studentProfileFor(req.viewer!);
-    res.json({ throttle: await throttleStatus(p._id) });
-  }),
-);
-
 r.post(
   '/',
   requireRole('student'),

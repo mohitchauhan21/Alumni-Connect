@@ -58,6 +58,7 @@ function mulberry32(a: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+const DEMO_OFFERINGS = [['referrals', 'mock_interviews'], ['portfolio_review', 'project_guidance'], ['career_switch', 'salary_negotiation'], ['mock_interviews'], ['referrals', 'project_guidance'], []] as const;
 const rnd = mulberry32(20261117);
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
 const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
@@ -186,6 +187,8 @@ export async function runSeed({ reset }: { reset: boolean }) {
       bio: `${o.dept} graduate (${o.gradYear}). ${years}+ years in ${o.industry.toLowerCase()}. Happy to help students think through career choices, prepare for interviews and build practical skills in ${tags.slice(0, 2).join(' and ')}.`,
       expertise: tagIds(tags),
       mentoringAreas: o.areas ?? sample(['career_guidance', 'interview_prep', 'resume_review', 'technical_skills', 'industry_insight', 'higher_studies', 'networking', 'entrepreneurship', 'leadership'], int(2, 4)),
+      // Deterministic (no random draws), so the rest of the demo data stays exactly as before.
+      offerings: DEMO_OFFERINGS[o.name.length % DEMO_OFFERINGS.length],
       languages: sample(['English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Bengali', 'Marathi'], int(1, 3)),
       linkedinUrl: `https://www.linkedin.com/in/${slug(o.name)}-${int(1000, 9999)}`,
       mentorOptIn: true,

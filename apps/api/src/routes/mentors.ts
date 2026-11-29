@@ -9,6 +9,8 @@ import { audit } from '../services/audit.js';
 import { isAccepting } from '../services/capacity.js';
 import { matchForPair, searchMentors } from '../services/matching.js';
 import { alumnusFor } from '../services/requests.js';
+import { isOnWaitlist, joinWaitlist, leaveWaitlist, notifyWaitlist } from '../services/waitlist.js';
+import { ratingsByAlumnus } from '../services/ratings.js';
 import { getSettings } from '../services/settings.js';
 
 const r = Router();
@@ -26,6 +28,7 @@ r.get(
       industries: list(q.industries),
       tags: list(q.tags),
       areas: list(q.areas),
+      offerings: list(q.offerings),
       department: typeof q.department === 'string' && q.department ? q.department : undefined,
       minYears: q.minYears ? Number(q.minYears) : undefined,
       hasCapacity: q.hasCapacity === undefined ? true : q.hasCapacity !== 'false',
@@ -42,7 +45,7 @@ r.get(
     res.json({
       total,
       facets,
-      mentors: rows.map((x) => mentorPublic(x.alumnus, { capacity: x.cap, match: x.match ? { score: x.match.score, reasons: x.match.reasons, breakdown: x.match.breakdown } : undefined })),
+      mentors: rows.map((x) => mentorPublic(x.alumnus, { rating: x.rating, capacity: x.cap, match: x.match ? { score: x.match.score, reasons: x.match.reasons, breakdown: x.match.breakdown } : undefined })),
     });
   }),
 );
@@ -74,6 +77,7 @@ r.put(
     ).lean();
     await audit(req.viewer!, 'capacity.updated', 'MentorCapacity', cap!._id, b);
     // Lowering below the current count is allowed: existing mentees continue, no new ones are accepted.
+    await notifyWaitlist(a._id).catch(() => undefined);
     res.json({ capacity: capacityView(cap), note: cap!.activeCount > cap!.maxMentees ? 'You have more active mentees than your new limit. Existing mentorships continue; no new ones will be offered.' : undefined });
   }),
 );
@@ -97,6 +101,7 @@ r.post(
     const a = await alumnusFor(req.viewer!);
     const cap = await MentorCapacity.findOneAndUpdate({ alumnus: a._id }, { $set: { paused: false }, $unset: { pausedUntil: 1, pauseReason: 1 } }, { new: true }).lean();
     await audit(req.viewer!, 'capacity.resumed', 'MentorCapacity', cap?._id);
+    await notifyWaitlist(a._id).catch(() => undefined);
     res.json({ capacity: capacityView(cap) });
   }),
 );
@@ -134,6 +139,25 @@ r.put(
   }),
 );
 
+/* --------------------------------------------------------- waitlist */
+r.post(
+  '/:id/waitlist',
+  requireRole('student'),
+  ah(async (req, res) => {
+    await joinWaitlist(req.viewer!, String(oid(req.params.id, 'Mentor')));
+    res.status(201).json({ onWaitlist: true });
+  }),
+);
+
+r.delete(
+  '/:id/waitlist',
+  requireRole('student'),
+  ah(async (req, res) => {
+    await leaveWaitlist(req.viewer!, String(oid(req.params.id, 'Mentor')));
+    res.json({ onWaitlist: false });
+  }),
+);
+
 /* ------------------------------------------------------- mentor profile */
 r.get(
   '/:id',
@@ -163,12 +187,13 @@ r.get(
         requestState = {
           pendingRequestId: pendingReq ? String(pendingReq._id) : null,
           mentorshipId: active ? String(active._id) : null,
+          onWaitlist: await isOnWaitlist(p._id, a._id),
           cooldownUntil: recent?.respondedAt ? new Date(recent.respondedAt.getTime() + s.throttle.reRequestCooldownDays * 864e5).toISOString() : null,
         };
       }
     }
     res.json({
-      mentor: mentorPublic(a, { capacity: cap, availability: windows, match }),
+      mentor: mentorPublic(a, { rating: (await ratingsByAlumnus([a._id])).get(String(a._id)) ?? null, capacity: cap, availability: windows, match }),
       accepting: isAccepting(cap, pending),
       requestState,
     });

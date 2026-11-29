@@ -322,6 +322,39 @@ html {
   background: radial-gradient(260px circle at var(--sx, 50%) var(--sy, 0%), rgba(251, 146, 60, 0.7), transparent 70%);
 }
 
+/* Session countdown card: warm wash, pointer glow and a lit edge. --rgb / --rgb-dark come from the component. */
+.countdown-wash {
+  background: radial-gradient(120% 90% at 100% 0%, rgba(var(--rgb), 0.16), transparent 62%), linear-gradient(180deg, rgba(var(--rgb), 0.05), transparent 55%);
+}
+.countdown-glow {
+  background: radial-gradient(460px circle at var(--sx, 50%) var(--sy, 0%), rgba(var(--rgb), 0.2), transparent 65%);
+}
+.countdown-edge,
+.countdown-edge-rest {
+  padding: 1px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.countdown-edge {
+  background: radial-gradient(280px circle at var(--sx, 50%) var(--sy, 0%), rgba(var(--rgb), 0.75), transparent 70%);
+}
+.countdown-edge-rest {
+  background: radial-gradient(60% 55% at 50% 0%, rgba(var(--rgb), 0.55), transparent 75%), radial-gradient(60% 55% at 50% 100%, rgba(var(--rgb), 0.4), transparent 75%);
+}
+.dark .countdown-wash {
+  background: radial-gradient(120% 90% at 100% 0%, rgba(var(--rgb-dark), 0.2), transparent 62%), linear-gradient(180deg, rgba(var(--rgb-dark), 0.06), transparent 55%);
+}
+.dark .countdown-glow {
+  background: radial-gradient(460px circle at var(--sx, 50%) var(--sy, 0%), rgba(var(--rgb-dark), 0.26), transparent 65%);
+}
+.dark .countdown-edge {
+  background: radial-gradient(280px circle at var(--sx, 50%) var(--sy, 0%), rgba(var(--rgb-dark), 0.85), transparent 70%);
+}
+.dark .countdown-edge-rest {
+  background: radial-gradient(60% 55% at 50% 0%, rgba(var(--rgb-dark), 0.65), transparent 75%), radial-gradient(60% 55% at 50% 100%, rgba(var(--rgb-dark), 0.5), transparent 75%);
+}
+
 /* Outlined display text (the second marquee row). */
 .text-outline {
   -webkit-text-fill-color: transparent;

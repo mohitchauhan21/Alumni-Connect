@@ -89,7 +89,6 @@ export const env = {
   msClientSecret: process.env.MS_CLIENT_SECRET ?? '',
   msTenant: process.env.MS_TENANT ?? 'common',
 
-  videoProvider: (process.env.VIDEO_PROVIDER ?? 'jitsi') as 'jitsi' | 'google_meet',
   jitsiBaseUrl: process.env.JITSI_BASE_URL ?? 'https://meet.jit.si',
 
   /**

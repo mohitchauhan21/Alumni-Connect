@@ -38,7 +38,7 @@ Gates: `403 email_unverified` on `POST /requests` and `POST /alumni/verify` unti
 | Method | Path | Roles | Notes |
 |---|---|---|---|
 | GET | `/alumni/me` | M | own profile, capacity, availability, latest verification |
-| PUT | `/alumni/me` | M | professional profile (academic fields locked after verification); `meetLink` sets the mentor's own Google Meet room (`''` removes it; updates upcoming sessions) |
+| PUT | `/alumni/me` | M | professional profile (academic fields locked after verification) |
 | POST | `/alumni/verify` | M | multipart: `fullName, rollNumber, graduationYear, degree, department, dateOfBirth?, documents[]` (≤3 × 5 MB PDF/JPG/PNG/WEBP) |
 | GET | `/alumni/verify` | M | own verification history |
 | GET | `/alumni/verify/queue?status=` | R A | queue with record comparison + contact details |
@@ -51,8 +51,9 @@ Gates: `403 email_unverified` on `POST /requests` and `POST /alumni/verify` unti
 ## M2 / M4 — Mentors, capacity, matching
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| GET | `/mentors/search` | any | `q, industries, tags, areas, department, minYears, hasCapacity (default true), sort=relevance|experience|capacity, limit, offset`. Students get `match: {score, reasons[], breakdown}` per mentor; returns `facets`. |
+| GET | `/mentors/search` | any | `q, industries, tags, areas, offerings, department, minYears, hasCapacity (default true), sort=relevance|experience|capacity, limit, offset`. Students get `match: {score, reasons[], breakdown}` per mentor; returns `facets`. |
 | GET | `/mentors/:id` | any | profile + capacity + availability (+ match & request state for students) |
+| POST / DELETE | `/mentors/:id/waitlist` | S | join / leave the waitlist of a mentor who is full or paused (`409 mentor_available` if they are open). Students are notified once when a place opens |
 | GET/PUT | `/mentors/me/capacity` | M | `{maxMentees 0–10, maxPendingRequests 1–20}` |
 | POST | `/mentors/me/pause` | M | `{until?, reason?}` |
 | POST | `/mentors/me/resume` | M | |
@@ -83,6 +84,7 @@ Gates: `403 email_unverified` on `POST /requests` and `POST /alumni/verify` unti
 | POST | `/mentorships/:id/end` | participants | `{outcome:'completed'|'ended', reason?}` frees a capacity slot |
 | POST | `/mentorships/:id/nudge` | R A | |
 | GET | `/mentorships/:id/sessions` | participants, R A | mentor also sees own private notes |
+| GET | `/mentorships/:id/free-slots` | participants | `minutes` (15–180, default 45), `days` (1–21, default 14). Free times cut from the mentor's published availability, minus booked sessions: `{hasAvailability, slots:[{start,end}]}` |
 | POST | `/mentorships/:id/sessions` | participants | propose `{slots:[{start,end}] (1–5), title?, agenda?}` |
 | POST | `/mentorships/:id/sessions/:sid/book` | other participant | `{slotIndex}` → video link, calendar sync; 409 `slot_clash` |
 | POST | `/mentorships/:id/sessions/:sid/cancel` | participants | |

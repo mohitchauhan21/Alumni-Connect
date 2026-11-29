@@ -1,6 +1,5 @@
 export const ROLES = ['student', 'alumnus', 'aro', 'placement', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
-export const STAFF_ROLES: Role[] = ['aro', 'placement', 'admin'];
 
 export const MENTORING_AREAS = [
   'career_guidance',
@@ -24,6 +23,18 @@ export const MENTORING_AREA_LABELS: Record<(typeof MENTORING_AREAS)[number], str
   industry_insight: 'Industry insight',
   networking: 'Professional networking',
   leadership: 'Leadership',
+};
+
+/** Specific kinds of help a mentor can offer, shown as tags and usable as search filters. */
+export const OFFERINGS = ['referrals', 'mock_interviews', 'portfolio_review', 'project_guidance', 'career_switch', 'salary_negotiation'] as const;
+
+export const OFFERING_LABELS: Record<(typeof OFFERINGS)[number], string> = {
+  referrals: 'Referrals',
+  mock_interviews: 'Mock interviews',
+  portfolio_review: 'Portfolio review',
+  project_guidance: 'Project guidance',
+  career_switch: 'Career switch advice',
+  salary_negotiation: 'Salary negotiation',
 };
 
 export const INDUSTRIES = [
