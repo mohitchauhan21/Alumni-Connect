@@ -36,16 +36,18 @@ export function readToken(req: { headers: Record<string, any>; cookies?: Record<
 
 export async function viewerFromToken(token: string | null): Promise<Viewer | null> {
   if (!token) return null;
+  let payload: { sub: string; v?: number; purpose?: string };
   try {
-    const payload = jwt.verify(token, env.jwtSecret) as { sub: string; v?: number; purpose?: string };
-    if (payload.purpose) return null; // e.g. a two-factor challenge: never a session
-    const u = await User.findById(payload.sub).select('+email +phone').lean();
-    if (!u || u.status !== 'active') return null;
-    if ((payload.v ?? 0) !== (u.tokenVersion ?? 0)) return null; // signed out everywhere since this token was issued
-    return { id: String(u._id), role: u.role as Role, email: u.email, phone: u.phone ?? undefined, emailVerified: !!u.emailVerifiedAt, mfaEnabled: !!u.mfaEnabled };
+    payload = jwt.verify(token, env.jwtSecret) as typeof payload;
   } catch {
-    return null;
+    return null; // not a valid session token
   }
+  if (payload.purpose) return null; // e.g. a two-factor challenge: never a session
+  // A database failure is NOT "signed out": let it surface as a server error instead of a misleading 401.
+  const u = await User.findById(payload.sub).select('+email +phone').lean();
+  if (!u || u.status !== 'active') return null;
+  if ((payload.v ?? 0) !== (u.tokenVersion ?? 0)) return null; // signed out everywhere since this token was issued
+  return { id: String(u._id), role: u.role as Role, email: u.email, phone: u.phone ?? undefined, emailVerified: !!u.emailVerifiedAt, mfaEnabled: !!u.mfaEnabled };
 }
 
 export async function attachViewer(req: Request, _res: Response, next: NextFunction) {

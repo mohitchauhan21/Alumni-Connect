@@ -46,7 +46,7 @@ Gates: `403 email_unverified` on `POST /requests` and `POST /alumni/verify` unti
 | POST | `/alumni/verify/:id/decision` | R A | `{decision:'approve'|'reject'|'needs_info', note?}` (note required unless approve) |
 | GET | `/alumni/verify/:id/documents/:docId` | R A | streams file; audited |
 | POST | `/alumni/records/import` | R A | `{csv}` |
-| GET | `/alumni/records?q=` | R A | |
+| GET | `/alumni/records?q=&page=` | R A | 50 per page, newest class first: `{total, matching, page, pageSize, pages, records[]}` |
 
 ## M2 / M4 — Mentors, capacity, matching
 | Method | Path | Roles | Notes |

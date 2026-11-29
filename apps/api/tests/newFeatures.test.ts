@@ -2,8 +2,8 @@
  * Waitlist, ratings on mentor cards, offering tags, free-slot scheduling and session recaps.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Feedback, MentorCapacity, Mentorship, Notification, Session } from '../src/models/index.js';
-import { api, auth, clearDb, makeMentor, makeStudent, setSettings, startDb, stopDb } from './helpers.js';
+import { Feedback, InstitutionRecord, MentorCapacity, Mentorship, Notification, Session } from '../src/models/index.js';
+import { api, auth, clearDb, makeMentor, makeStaff, makeStudent, setSettings, startDb, stopDb } from './helpers.js';
 
 beforeAll(startDb);
 afterAll(stopDb);
@@ -143,5 +143,22 @@ describe('session recap', () => {
     expect(recap!.body).toContain('Rewrite the resume summary');
     // the mentor does not get a recap of their own note
     expect(await Notification.countDocuments({ user: mentor.user._id, type: 'session_recap' })).toBe(0);
+  });
+});
+
+describe('institution records pagination', () => {
+  it('serves 50 records a page with totals, and a search resets the count', async () => {
+    const aro = await makeStaff('aro');
+    await InstitutionRecord.insertMany(
+      Array.from({ length: 55 }, (_, i) => ({ rollNumber: `2020CS${String(i).padStart(3, '0')}`, fullName: i === 7 ? 'Zoya Unique' : `Person ${i}`, normalizedName: i === 7 ? 'zoya unique' : `person ${i}`, graduationYear: 2020, degree: 'B.Tech', department: 'Computer Science & Engineering' })),
+    );
+    const p1 = await api().get('/api/alumni/records').set(auth(aro));
+    expect(p1.body).toMatchObject({ total: 55, matching: 55, page: 1, pageSize: 50, pages: 2 });
+    expect(p1.body.records).toHaveLength(50);
+    const p2 = await api().get('/api/alumni/records?page=2').set(auth(aro));
+    expect(p2.body.records).toHaveLength(5);
+    const found = await api().get('/api/alumni/records?q=zoya').set(auth(aro));
+    expect(found.body).toMatchObject({ total: 55, matching: 1, pages: 1 });
+    expect(found.body.records[0].fullName).toBe('Zoya Unique');
   });
 });

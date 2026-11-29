@@ -39,7 +39,20 @@ export async function connectDb(uri?: string): Promise<string> {
     logger.info(`Started embedded MongoDB (data: ${env.embeddedMongoDir})`);
   }
 
-  await mongoose.connect(target);
+  // A remote database (Atlas) drops idle TLS sockets; recycle idle connections early and fail fast instead of hanging.
+  // The first connection can fail on a shaky network; try a few times before giving up.
+  const options = { maxIdleTimeMS: 30_000, serverSelectionTimeoutMS: 15_000, socketTimeoutMS: 45_000, heartbeatFrequencyMS: 10_000, retryReads: true, retryWrites: true };
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await mongoose.connect(target, options);
+      break;
+    } catch (e) {
+      if (attempt >= 5) throw e;
+      logger.warn(`MongoDB connection failed (attempt ${attempt}/5), retrying`, { e: String(e).slice(0, 160) });
+      await mongoose.disconnect().catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
   logger.info('MongoDB connected');
   return target;
 }

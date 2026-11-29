@@ -22,7 +22,12 @@ export function attachSocket(server: http.Server) {
 
   io.use(async (socket, next) => {
     const token = (socket.handshake.auth?.token as string | undefined) ?? readToken({ headers: socket.handshake.headers as any, cookies: parseCookies(socket.handshake.headers.cookie) });
-    const viewer = await viewerFromToken(token ?? null);
+    let viewer = null;
+    try {
+      viewer = await viewerFromToken(token ?? null);
+    } catch {
+      return next(new Error('unavailable'));
+    }
     if (!viewer) return next(new Error('unauthorized'));
     socket.data.viewer = viewer;
     next();

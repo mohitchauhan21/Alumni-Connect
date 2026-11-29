@@ -269,15 +269,31 @@ r.post(
   }),
 );
 
+const RECORDS_PAGE_SIZE = 50;
+
 r.get(
   '/records',
   requireRole('aro', 'admin'),
   ah(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
     const filter = q ? { $or: [{ rollNumber: q.toUpperCase() }, { normalizedName: { $regex: escapeRegex(normalizeName(q)) } }] } : {};
-    const [records, total] = await Promise.all([InstitutionRecord.find(filter).sort({ graduationYear: -1 }).limit(100).lean(), InstitutionRecord.countDocuments()]);
+    const [records, total, matching] = await Promise.all([
+      InstitutionRecord.find(filter)
+        .sort({ graduationYear: -1, rollNumber: 1 })
+        .skip((page - 1) * RECORDS_PAGE_SIZE)
+        .limit(RECORDS_PAGE_SIZE)
+        .lean(),
+      InstitutionRecord.countDocuments(),
+      q ? InstitutionRecord.countDocuments(filter) : null,
+    ]);
+    const count = matching ?? total;
     res.json({
-      total,
+      total, // every record in the register
+      matching: count, // records that match the search (same as total with no search)
+      page,
+      pageSize: RECORDS_PAGE_SIZE,
+      pages: Math.max(1, Math.ceil(count / RECORDS_PAGE_SIZE)),
       records: records.map((x) => ({ id: String(x._id), rollNumber: x.rollNumber, fullName: x.fullName, graduationYear: x.graduationYear, degree: x.degree, department: x.department, source: x.source })),
     });
   }),
