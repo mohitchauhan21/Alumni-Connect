@@ -51,8 +51,11 @@ export const env = {
 
   appName: 'Mentor Bridge',
 
-  /** Block key actions (sending mentorship requests, submitting alumni verification) until the email is confirmed. */
-  requireEmailVerification: bool(process.env.REQUIRE_EMAIL_VERIFICATION, !isTest),
+  /**
+   * Email confirmation (off by default). When on, new accounts get a confirmation link and key actions
+   * (sending mentorship requests, submitting alumni verification) wait for it. Needs SMTP_URL to work.
+   */
+  requireEmailVerification: bool(process.env.REQUIRE_EMAIL_VERIFICATION, false),
   /** Staff accounts (admin, Alumni Relations, Placement) must turn on two-factor sign-in before using the platform. */
   requireStaff2fa: bool(process.env.REQUIRE_STAFF_2FA, nodeEnv === 'production'),
   /** 32 random bytes, base64. Encrypts secrets at rest (two-factor keys). Required in production. */

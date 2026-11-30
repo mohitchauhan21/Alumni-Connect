@@ -68,7 +68,7 @@ r.post(
     if (body.role === 'student') await StudentProfile.create({ user: user._id });
     else await Alumnus.create({ user: user._id, verificationStatus: 'unverified' });
     await audit({ id: String(user._id), role: user.role as any }, 'user.registered', 'User', user._id);
-    await sendVerificationEmail(user);
+    if (env.requireEmailVerification) await sendVerificationEmail(user);
     const token = sessionToken(user);
     setAuthCookie(res, token);
     const full = await User.findById(user._id).select('+email +phone').lean();

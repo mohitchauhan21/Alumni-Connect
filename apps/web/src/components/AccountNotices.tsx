@@ -14,7 +14,7 @@ export function EmailBanner() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [hidden, setHidden] = useState(false);
-  if (!me || me.security?.emailVerified !== false || hidden) return null;
+  if (!me || !me.security?.emailVerificationRequired || me.security.emailVerified !== false || hidden) return null;
 
   async function resend() {
     setBusy(true);

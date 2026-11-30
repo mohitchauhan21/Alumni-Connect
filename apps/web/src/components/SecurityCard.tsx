@@ -98,8 +98,8 @@ export function SecurityCard() {
   return (
     <Card title={<span className="flex items-center gap-2"><LockKeyhole size={16} className="text-brand-600" /> Security</span>}>
       <div className="divide-y divide-[color:var(--line)]">
-        <Row icon={MailCheck} title="Email address" status={sec.emailVerified ? <Badge tone="green">Confirmed</Badge> : <Badge tone="amber">Not confirmed</Badge>}>
-          {sec.emailVerified ? (
+        <Row icon={MailCheck} title="Email address" status={!sec.emailVerificationRequired ? undefined : sec.emailVerified ? <Badge tone="green">Confirmed</Badge> : <Badge tone="amber">Not confirmed</Badge>}>
+          {sec.emailVerified || !sec.emailVerificationRequired ? (
             <p className="text-[13px] text-ink-500">{me.user.email}</p>
           ) : (
             <p className="text-[13px] text-ink-600">

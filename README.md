@@ -176,7 +176,7 @@ Mentors can charge per session (**Profile → Session fee**; 0 is free). When a 
 | Feature | How it works |
 |---|---|
 | **Password reset** | A one-time emailed link (30 minutes). The answer is the same whether or not the account exists, and at most 3 links go out per hour. Resetting signs the account out everywhere. |
-| **Email confirmation** | New accounts get a confirmation link (48 hours). Sending requests and submitting alumni verification wait for it (`REQUIRE_EMAIL_VERIFICATION`). Google sign-ins count as confirmed. |
+| **Email confirmation** | Off by default. With `REQUIRE_EMAIL_VERIFICATION=true` and SMTP set up, new accounts get a confirmation link (48 hours) and sending requests or submitting alumni verification wait for it. Google sign-ins count as confirmed. |
 | **Two-factor sign-in** | **Settings → Security**: scan a QR code with any authenticator app and save 10 recovery codes. Codes can't be reused, and 5 wrong codes pause it for 15 minutes. Keys are encrypted at rest (AES-256-GCM with `DATA_ENCRYPTION_KEY`), and the QR code is drawn by our own server. |
 | **Required for staff** | With `REQUIRE_STAFF_2FA` (on by default in production), admin, Alumni Relations and Placement accounts must set up two-factor sign-in before anything else. |
 | **Your data** | **Settings → Your data**: download everything the platform holds about you, or delete your account. Deletion erases personal data, saved cards, documents and notifications, and keeps records others or the law need (payments, shared messages, feedback, the audit log) under "Deleted user". |

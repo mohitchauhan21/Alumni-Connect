@@ -27,7 +27,7 @@ services:
       SMTP_URL: ${SMTP_URL:?Set SMTP_URL: password reset and email confirmation need it}
       MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM, e.g. "Alumni Mentoring <mentoring@your-college.edu>"}
       REQUIRE_STAFF_2FA: ${REQUIRE_STAFF_2FA:-true}
-      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-true}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-auto}
