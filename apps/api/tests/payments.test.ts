@@ -25,12 +25,12 @@ async function pair(fee = 499) {
   return { mu: mentor.user, su: student.user, alumnus: mentor.alumnus, m };
 }
 
-/** Mentor proposes one slot `hoursAhead` from now; the student books it. */
+/** Student proposes one slot `hoursAhead` from now; the mentor confirms it. */
 async function book(p: Awaited<ReturnType<typeof pair>>, hoursAhead = 72) {
   const start = new Date(Date.now() + hoursAhead * 3600e3);
-  const prop = await api().post(`/api/mentorships/${p.m._id}/sessions`).set(auth(p.mu)).send({ slots: [{ start, end: new Date(start.getTime() + 3600e3) }], title: 'Mock interview' });
+  const prop = await api().post(`/api/mentorships/${p.m._id}/sessions`).set(auth(p.su)).send({ slots: [{ start, end: new Date(start.getTime() + 3600e3) }], title: 'Mock interview' });
   expect(prop.status).toBe(201);
-  const res = await api().post(`/api/mentorships/${p.m._id}/sessions/${prop.body.session.id}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+  const res = await api().post(`/api/mentorships/${p.m._id}/sessions/${prop.body.session.id}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return res.body.session;
 }
@@ -130,7 +130,7 @@ describe('paid sessions', () => {
     expect(s!.scheduledStart).toBeUndefined();
     expect((await Payment.findOne().lean())!.status).toBe('failed');
     // the slot can be booked (and paid) again
-    const again = await api().post(`/api/mentorships/${p.m._id}/sessions/${held.id}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const again = await api().post(`/api/mentorships/${p.m._id}/sessions/${held.id}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     expect(again.body.session.status).toBe('awaiting_payment');
   });
 

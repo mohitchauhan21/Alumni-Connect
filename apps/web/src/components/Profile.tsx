@@ -79,9 +79,9 @@ export function ProfileHeader({
   );
 }
 
-export function ProfileSection({ title, action, children, className = '' }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function ProfileSection({ title, action, children, className = '', id }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
   return (
-    <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className={cx('card p-6 sm:p-7', className)}>
+    <motion.section id={id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className={cx('card p-6 sm:p-7', className)}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-[18px] font-semibold tracking-[-0.02em]">{title}</h2>
         {action}

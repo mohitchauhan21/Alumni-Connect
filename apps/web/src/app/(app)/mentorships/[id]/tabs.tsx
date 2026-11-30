@@ -183,7 +183,7 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
       const r = await post<{ session: SessionT }>(`/mentorships/${id}/sessions/${s.id}/book`, { slotIndex: i });
       if (r.session.status === 'awaiting_payment') {
         if (role === 'student') setPaying(r.session);
-        else toast(`Time picked. ${otherName} has 30 minutes to pay ${inr(r.session.fee)} to confirm it.`);
+        else toast(`Availability confirmed. ${otherName} has 30 minutes to pay ${inr(r.session.fee)}; the session is scheduled once they pay.`);
       } else toast('Session confirmed. Video link and calendar file are ready.');
       reload();
     } catch (e: any) {
@@ -268,12 +268,12 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
           />
         </section>
       )}
-      <Card title={meeting ? 'Other upcoming sessions' : 'Upcoming'} actions={active && role !== 'staff' && <button className="btn-primary text-xs" onClick={() => setProposing(true)}>Propose times</button>}>
+      <Card title={meeting ? 'Other upcoming sessions' : 'Upcoming'} actions={active && role === 'student' && <button className="btn-primary text-xs" onClick={() => setProposing(true)}>Propose times</button>}>
         {others.length === 0 ? (
           meeting ? (
-            <p className="muted">Nothing else booked yet. Propose times for your next session whenever you’re ready.</p>
+            <p className="muted">{role === 'student' ? 'Nothing else booked yet. Propose times for your next session whenever you’re ready.' : 'Nothing else booked yet.'}</p>
           ) : (
-            <EmptyState title="No upcoming sessions" body="Propose two or three times that suit you — the other person picks one." />
+            <EmptyState title="No upcoming sessions" body={role === 'student' ? 'Propose two or three times that suit you — your mentor confirms one, then you pay to lock it in.' : 'When your mentee proposes times, you’ll be asked to confirm your availability here.'} />
           )
         ) : (
           <ul className="space-y-4">
@@ -294,7 +294,7 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
                   {s.agenda && <p className="mt-1 text-sm text-ink-600">{s.agenda}</p>}
                   {s.status === 'proposed' && (
                     <div className="mt-3">
-                      <p className="mb-2 text-xs text-ink-500">{mine ? 'Waiting for the other person to choose:' : 'Pick a time that works for you:'}</p>
+                      <p className="mb-2 text-xs text-ink-500">{mine ? 'Waiting for your mentor to confirm one of these times:' : role === 'mentor' ? 'Your mentee proposed these times. Confirm the one you’re available for:' : 'Pick a time that works for you:'}</p>
                       {charges && (
                         <p className="mb-2 text-xs text-ink-500">
                           {role === 'student' ? (
@@ -303,7 +303,7 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
                             </>
                           ) : (
                             <>
-                              Sessions cost {feeLabel}; {otherName} pays when a time is picked.
+                              Sessions cost {feeLabel}. Once you confirm a time, {otherName} pays to lock it in; the session is scheduled after payment.
                             </>
                           )}
                         </p>
@@ -311,7 +311,7 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
                       <div className="flex flex-wrap gap-2">
                         {s.proposedSlots.map((sl, i) => (
                           <button key={i} className={mine || role === 'staff' || !active ? 'chip' : 'btn-secondary'} disabled={mine || role === 'staff' || !active} onClick={() => book(s, i)}>
-                            {fmtDateTime(sl.start)}
+                            {role === 'mentor' && !mine ? `Confirm ${fmtDateTime(sl.start)}` : fmtDateTime(sl.start)}
                           </button>
                         ))}
                       </div>

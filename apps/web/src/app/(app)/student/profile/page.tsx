@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { ProfileEntry, ProfileHeader, ProfileSection } from '@/components/Profile';
 import { ChipToggle, ErrorBox, Field, Modal, PageLoader, Spinner, useToast } from '@/components/ui';
 import { del, post, put } from '@/lib/api';
+import { strengthItems } from '@/lib/profileStrength';
 import { AREA_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { CareerGoal, Tag } from '@/lib/types';
@@ -32,6 +33,11 @@ function ProfileInner() {
 
   if (loading || !form) return <PageLoader />;
   const goals: CareerGoal[] = data?.profile.goals ?? [];
+  // Live from the form, so items tick off as you fill them in (before you even save).
+  const items = strengthItems({ goals, targetRoles: form.targetRoles, targetIndustries: form.targetIndustries, interests: form.interests, mentoringAreasWanted: form.mentoringAreasWanted, department: form.department, bio: form.bio });
+  const todo = items.filter((i) => !i.ok);
+  const pct = Math.round(((items.length - todo.length) / items.length) * 100);
+  const goTo = (anchor: string) => document.getElementById(`profile-${anchor}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   async function save() {
     setBusy(true);
@@ -84,13 +90,36 @@ function ProfileInner() {
             actions={save_}
           />
 
-          <ProfileSection title="About">
+          {todo.length > 0 ? (
+            <section className="card border border-brand-200 bg-brand-50 p-6" aria-label="How to improve your profile strength">
+              <p className="text-[15px] font-semibold text-brand-900">
+                Profile strength {pct}% — {todo.length} thing{todo.length === 1 ? '' : 's'} left to reach 100%
+              </p>
+              <ul className="mt-3 space-y-2">
+                {todo.map((i) => (
+                  <li key={i.label}>
+                    <button type="button" className="flex w-full items-start gap-2 text-left text-[14px] text-brand-900 hover:underline" onClick={() => goTo(i.anchor)}>
+                      <span aria-hidden>•</span>
+                      <span>
+                        <span className="font-medium">Add {i.label}.</span> {i.tip}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-[12.5px] text-brand-800">Remember to press “Save profile” when you’re done.</p>
+            </section>
+          ) : (
+            <div className="rounded-2xl bg-ok-50 px-5 py-4 text-[14px] text-ok-700">Your profile is complete (100%). Save any changes to keep your matches sharp.</div>
+          )}
+
+          <ProfileSection id="profile-about" title="About">
             <Field label="Short bio" hint="A few lines about you and what you're working towards. Contact details are removed automatically.">
               <textarea className="input min-h-[120px]" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} maxLength={1500} />
             </Field>
           </ProfileSection>
 
-          <ProfileSection title="Career goals" action={<button className="btn-secondary px-3.5 py-1.5 text-[13px]" onClick={() => setGoalModal({ timeframe: '1_year', priority: 2 })}>Add goal</button>}>
+          <ProfileSection id="profile-goals" title="Career goals" action={<button className="btn-secondary px-3.5 py-1.5 text-[13px]" onClick={() => setGoalModal({ timeframe: '1_year', priority: 2 })}>Add goal</button>}>
             {goals.length === 0 ? (
               <p className="text-[14px] text-ink-500">Add at least one goal — for example “Land a data scientist role at a fintech”.</p>
             ) : (
@@ -114,7 +143,7 @@ function ProfileInner() {
             )}
           </ProfileSection>
 
-          <ProfileSection title="What you're aiming for">
+          <ProfileSection id="profile-aiming" title="What you're aiming for">
             <div className="space-y-6">
               <Field label="Target roles" hint="Press Enter to add. Up to 6.">
                 <div className="flex flex-wrap gap-1.5 rounded-xl border border-[color:var(--line-strong)] bg-surface p-2">
@@ -152,7 +181,7 @@ function ProfileInner() {
             </div>
           </ProfileSection>
 
-          <ProfileSection title="Skills & interests">
+          <ProfileSection id="profile-interests" title="Skills & interests">
             <div className="space-y-4">
               {Object.entries(tagsByCat).map(([cat, ts]) => (
                 <div key={cat}>
@@ -165,7 +194,7 @@ function ProfileInner() {
         </div>
 
         <aside className="space-y-6">
-          <ProfileSection title="Education">
+          <ProfileSection id="profile-education" title="Education">
             <div className="space-y-4">
               <Field label="Programme">
                 <input className="input" value={form.program} onChange={(e) => setForm({ ...form, program: e.target.value })} placeholder="B.Tech Computer Science" />

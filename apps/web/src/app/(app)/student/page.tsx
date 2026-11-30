@@ -7,25 +7,11 @@ import { Ring, Stagger, StaggerItem } from '@/components/motion';
 import { SessionCountdown, soonestMeeting } from '@/components/SessionCountdown';
 import { Avatar, Card, EmptyState, LinkButton, PageLoader, Stat, StatusBadge, useToast } from '@/components/ui';
 import { post } from '@/lib/api';
+import { strength } from '@/lib/profileStrength';
 import { fmtDateTime, relTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import type { Mentor, MentorshipRequest, Mentorship } from '@/lib/types';
 
-/** Profile strength drives match quality, so we show it and nudge towards completing it. */
-function strength(p: any): { pct: number; missing: string[] } {
-  if (!p) return { pct: 0, missing: [] };
-  const checks: [boolean, string][] = [
-    [!!p.goals?.length, 'a career goal'],
-    [!!p.targetRoles?.length, 'target roles'],
-    [!!p.targetIndustries?.length, 'target industries'],
-    [(p.interests?.length ?? 0) >= 3, 'at least 3 interests'],
-    [!!p.mentoringAreasWanted?.length, 'the help you want'],
-    [!!p.department, 'your department'],
-    [!!p.bio, 'a short bio'],
-  ];
-  const done = checks.filter(([ok]) => ok).length;
-  return { pct: Math.round((done / checks.length) * 100), missing: checks.filter(([ok]) => !ok).map(([, l]) => l) };
-}
 
 export default function StudentHome() {
   const toast = useToast();
@@ -94,7 +80,7 @@ export default function StudentHome() {
               <div className="font-semibold">Profile strength</div>
               <div className="text-ink-500">{pct === 100 ? 'Complete' : `${missing.length} thing${missing.length === 1 ? '' : 's'} to add`}</div>
               {pct < 100 && (
-                <Link href="/student/profile" className="link mt-1 inline-block">
+                <Link href="/student/profile?improve=1" className="link mt-1 inline-block">
                   Improve
                 </Link>
               )}

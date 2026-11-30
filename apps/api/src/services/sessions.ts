@@ -42,6 +42,8 @@ const SLOT_CLASH = 'The mentor already has a session booked at that time';
 export async function proposeSession(viewer: Viewer, mentorshipId: string, input: { slots: Slot[]; title?: string; agenda?: string }, clock: Clock = systemClock) {
   const acc = await mentorshipAccess(viewer, mentorshipId, { write: true });
   if (acc.mentorship.status !== 'active') throw conflict('not_active', 'This mentorship is not active');
+  // Students ask for times; the mentor confirms they're free, then the student pays to lock it in.
+  if (acc.role !== 'student') throw forbidden('Students propose session times; mentors confirm them');
   validateSlots(input.slots, clock());
   const s = await Session.create({
     mentorship: acc.mentorship._id,
@@ -53,8 +55,8 @@ export async function proposeSession(viewer: Viewer, mentorshipId: string, input
   });
   await touchMentorship(acc.mentorship._id, clock());
   await notify(acc.counterpartUserId, 'session_proposed', {
-    title: 'New session times proposed',
-    body: `${input.slots.length} time option${input.slots.length > 1 ? 's' : ''} — pick the one that works for you.`,
+    title: 'Confirm your availability for a session',
+    body: `Your mentee proposed ${input.slots.length} time option${input.slots.length > 1 ? 's' : ''}. Confirm the one you're free for; they'll then pay to lock it in.`,
     link: `/mentorships/${mentorshipId}?tab=sessions`,
   });
   return s;

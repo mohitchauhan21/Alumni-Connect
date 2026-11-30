@@ -18,9 +18,9 @@ async function busyStudent() {
   await User.updateOne({ _id: student.user._id }, { $set: { passwordHash: bcrypt.hashSync('Passw0rd!', 4) } });
   const m = await Mentorship.create({ student: student.profile._id, alumnus: mentor.alumnus._id });
   const start = new Date(Date.now() + 72 * 3600e3);
-  const prop = await api().post(`/api/mentorships/${m._id}/sessions`).set(auth(mentor.user)).send({ slots: [{ start, end: new Date(start.getTime() + 3600e3) }] });
+  const prop = await api().post(`/api/mentorships/${m._id}/sessions`).set(auth(student.user)).send({ slots: [{ start, end: new Date(start.getTime() + 3600e3) }] });
   const sid = prop.body.session.id;
-  await api().post(`/api/mentorships/${m._id}/sessions/${sid}/book`).set(auth(student.user)).send({ slotIndex: 0 });
+  await api().post(`/api/mentorships/${m._id}/sessions/${sid}/book`).set(auth(mentor.user)).send({ slotIndex: 0 });
   const co = await api().post('/api/payments/checkout').set(auth(student.user)).send({ sessionId: sid });
   await api().post('/api/payments/test/complete').set(auth(student.user)).send({ paymentId: co.body.checkout.paymentId, method: { type: 'card', network: 'visa', cardType: 'credit', last4: '4242', expMonth: 12, expYear: YEAR + 2, save: true } });
   await api().post('/api/messages').set(auth(student.user)).send({ mentorshipId: String(m._id), body: 'Looking forward to our session!' });

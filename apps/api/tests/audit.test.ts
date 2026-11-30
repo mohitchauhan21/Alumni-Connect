@@ -30,18 +30,18 @@ async function propose(m: { _id: unknown }, who: { _id: unknown; role: string },
 describe('ended mentorships', () => {
   it('a slot cannot be booked once the mentorship has ended', async () => {
     const p = await pair();
-    const sid = await propose(p.m, p.mu);
+    const sid = await propose(p.m, p.su);
     await Mentorship.updateOne({ _id: p.m._id }, { $set: { status: 'ended' } });
-    const r = await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const r = await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     expect(r.status).toBe(409);
     expect((await Session.findById(sid).lean())!.status).toBe('proposed');
   });
 
   it('ending a mentorship closes its open proposals and unpaid holds, and their payment attempts', async () => {
     const p = await pair(499);
-    const proposed = await propose(p.m, p.mu, 72);
-    const held = await propose(p.m, p.mu, 96);
-    await api().post(`/api/mentorships/${p.m._id}/sessions/${held}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const proposed = await propose(p.m, p.su, 72);
+    const held = await propose(p.m, p.su, 96);
+    await api().post(`/api/mentorships/${p.m._id}/sessions/${held}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     const co = await api().post('/api/payments/checkout').set(auth(p.su)).send({ sessionId: held });
     expect(co.status).toBe(201);
     expect((await api().post(`/api/mentorships/${p.m._id}/end`).set(auth(p.su)).send({ outcome: 'completed' })).status).toBe(200);
@@ -65,8 +65,8 @@ describe('approved rule changes', () => {
 
   it('a booked session can be cancelled only before it starts', async () => {
     const p = await pair();
-    const sid = await propose(p.m, p.mu);
-    await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const sid = await propose(p.m, p.su);
+    await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     await Session.updateOne({ _id: sid }, { $set: { scheduledStart: hoursAhead(-1), scheduledEnd: new Date() } });
     const r = await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/cancel`).set(auth(p.mu)).send({});
     expect(r.status).toBe(409);
@@ -77,11 +77,11 @@ describe('approved rule changes', () => {
 
   it('ending a mentorship cancels booked sessions still to come and refunds them; past ones stay to be logged', async () => {
     const p = await pair(499);
-    const ahead = await propose(p.m, p.mu, 72);
-    await api().post(`/api/mentorships/${p.m._id}/sessions/${ahead}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const ahead = await propose(p.m, p.su, 72);
+    await api().post(`/api/mentorships/${p.m._id}/sessions/${ahead}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     const paymentId = await pay(p, ahead);
-    const past = await propose(p.m, p.mu, 120);
-    await api().post(`/api/mentorships/${p.m._id}/sessions/${past}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const past = await propose(p.m, p.su, 120);
+    await api().post(`/api/mentorships/${p.m._id}/sessions/${past}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     await pay(p, past);
     await Session.updateOne({ _id: past }, { $set: { scheduledStart: hoursAhead(-2), scheduledEnd: hoursAhead(-1) } });
     expect((await api().post(`/api/mentorships/${p.m._id}/end`).set(auth(p.mu)).send({ outcome: 'ended' })).status).toBe(200);
@@ -93,15 +93,15 @@ describe('approved rule changes', () => {
   it("a staff refund of a session that hasn't happened yet also cancels it; a past one stays", async () => {
     const p = await pair(499);
     const admin = await makeStaff('admin');
-    const sid = await propose(p.m, p.mu, 72);
-    await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const sid = await propose(p.m, p.su, 72);
+    await api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     const paymentId = await pay(p, sid);
     const r = await api().post(`/api/payments/${paymentId}/refund`).set(auth(admin)).send({ reason: 'Dispute settled' });
     expect(r.body).toMatchObject({ sessionCancelled: true, payment: { status: 'refunded' } });
     expect((await Session.findById(sid).lean())!.status).toBe('cancelled');
 
-    const old = await propose(p.m, p.mu, 96);
-    await api().post(`/api/mentorships/${p.m._id}/sessions/${old}/book`).set(auth(p.su)).send({ slotIndex: 0 });
+    const old = await propose(p.m, p.su, 96);
+    await api().post(`/api/mentorships/${p.m._id}/sessions/${old}/book`).set(auth(p.mu)).send({ slotIndex: 0 });
     const oldPayment = await pay(p, old);
     await Session.updateOne({ _id: old }, { $set: { scheduledStart: hoursAhead(-3), scheduledEnd: hoursAhead(-2) } });
     const r2 = await api().post(`/api/payments/${oldPayment}/refund`).set(auth(admin)).send({ reason: 'Mentor did not show' });
@@ -117,11 +117,11 @@ describe('booking races', () => {
     const b = await makeStudent();
     const ma = await Mentorship.create({ student: a.profile._id, alumnus: mentor.alumnus._id });
     const mb = await Mentorship.create({ student: b.profile._id, alumnus: mentor.alumnus._id });
-    const sa = await propose(ma, mentor.user, 50);
-    const sb = await propose(mb, mentor.user, 50);
+    const sa = await propose(ma, a.user, 50);
+    const sb = await propose(mb, b.user, 50);
     const results = await Promise.all([
-      api().post(`/api/mentorships/${ma._id}/sessions/${sa}/book`).set(auth(a.user)).send({ slotIndex: 0 }),
-      api().post(`/api/mentorships/${mb._id}/sessions/${sb}/book`).set(auth(b.user)).send({ slotIndex: 0 }),
+      api().post(`/api/mentorships/${ma._id}/sessions/${sa}/book`).set(auth(mentor.user)).send({ slotIndex: 0 }),
+      api().post(`/api/mentorships/${mb._id}/sessions/${sb}/book`).set(auth(mentor.user)).send({ slotIndex: 0 }),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await Session.countDocuments({ status: 'scheduled' })).toBe(1);
@@ -129,8 +129,8 @@ describe('booking races', () => {
 
   it('a double-click on the same slot books it once', async () => {
     const p = await pair();
-    const sid = await propose(p.m, p.mu);
-    const results = await Promise.all([0, 1, 2].map(() => api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.su)).send({ slotIndex: 0 })));
+    const sid = await propose(p.m, p.su);
+    const results = await Promise.all([0, 1, 2].map(() => api().post(`/api/mentorships/${p.m._id}/sessions/${sid}/book`).set(auth(p.mu)).send({ slotIndex: 0 })));
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     expect(results.filter((r) => r.status === 409)).toHaveLength(2);
   });
@@ -206,14 +206,14 @@ describe('input validation and ownership', () => {
     const foreignGoal = await CareerGoal.findOne({ student: other.student.profile._id }).lean();
     const g = await api().post(`/api/mentorships/${p.m._id}/goals`).set(auth(p.su)).send({ title: 'Ship it', careerGoalId: String(foreignGoal!._id) });
     expect(g.status).toBe(400);
-    const foreignSession = await propose(other.m, other.mu);
+    const foreignSession = await propose(other.m, other.su);
     const a = await api().post(`/api/mentorships/${p.m._id}/actions`).set(auth(p.su)).send({ title: 'Prep', sessionId: foreignSession });
     expect(a.status).toBe(400);
   });
 
   it('feedback for a session can be given once per person', async () => {
     const p = await pair();
-    const sid = await propose(p.m, p.mu);
+    const sid = await propose(p.m, p.su);
     await Session.updateOne({ _id: sid }, { $set: { status: 'completed', completedAt: new Date() } });
     const first = await api().post(`/api/mentorships/${p.m._id}/feedback`).set(auth(p.su)).send({ rating: 5, sessionId: sid });
     expect(first.status).toBe(201);

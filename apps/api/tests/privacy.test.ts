@@ -312,10 +312,10 @@ describe('privacy: alumni contact details never reach a student', () => {
     // mentor proposes, student books, then completes after the start time
     const start = new Date(Date.now() + 5 * 864e5);
     const slot = { start, end: new Date(start.getTime() + 3600e3) };
-    const p1 = await api().post(`/api/mentorships/${ids.mentorship}/sessions`).set(hm).send({ slots: [slot], title: 'Call me on 98765 43210', agenda: 'x' });
-    scan('propose (mentor)', p1);
+    const p1 = await api().post(`/api/mentorships/${ids.mentorship}/sessions`).set(hs).send({ slots: [slot], title: 'Call me on 98765 43210', agenda: 'x' });
+    scan('propose (student)', p1);
     expect(p1.body.session.title).toContain('[contact hidden]');
-    const booked = await api().post(`/api/mentorships/${ids.mentorship}/sessions/${p1.body.session.id}/book`).set(hs).send({ slotIndex: 0 });
+    const booked = await api().post(`/api/mentorships/${ids.mentorship}/sessions/${p1.body.session.id}/book`).set(hm).send({ slotIndex: 0 });
     scan('book', booked);
     // the demo mentor charges per session: pay through the test gateway (every response is scanned too)
     expect(booked.body.session.status).toBe('awaiting_payment');
