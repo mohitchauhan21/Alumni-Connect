@@ -21,8 +21,8 @@ export function providerConfigured(p: Provider): boolean {
 
 const redirectUri = (p: Provider) => `${env.publicApiUrl}/api/calendar/${p}/callback`;
 
-export function authUrl(p: Provider, userId: string): string {
-  const state = jwt.sign({ sub: userId, p }, env.jwtSecret, { expiresIn: '10m' });
+export function authUrl(p: Provider, userId: string, next?: string): string {
+  const state = jwt.sign({ sub: userId, p, next }, env.jwtSecret, { expiresIn: '10m' });
   if (p === 'google') {
     const q = new URLSearchParams({
       client_id: env.googleClientId,
@@ -53,8 +53,8 @@ function clientCreds(p: Provider) {
   return p === 'google' ? { client_id: env.googleClientId, client_secret: env.googleClientSecret } : { client_id: env.msClientId, client_secret: env.msClientSecret };
 }
 
-export async function handleCallback(p: Provider, code: string, state: string): Promise<string> {
-  const payload = jwt.verify(state, env.jwtSecret) as { sub: string; p: Provider };
+export async function handleCallback(p: Provider, code: string, state: string): Promise<{ userId: string; next?: string }> {
+  const payload = jwt.verify(state, env.jwtSecret) as { sub: string; p: Provider; next?: string };
   if (payload.p !== p) throw new Error('Provider mismatch');
   const res = await fetch(tokenEndpoint(p), {
     method: 'POST',
@@ -70,7 +70,7 @@ export async function handleCallback(p: Provider, code: string, state: string): 
   };
   if (tok.refresh_token) set.refreshToken = tok.refresh_token;
   await CalendarConnection.findOneAndUpdate({ user: payload.sub, provider: p }, { $set: set }, { upsert: true });
-  return payload.sub;
+  return { userId: payload.sub, next: payload.next };
 }
 
 async function accessToken(userId: string, p: Provider): Promise<string | null> {

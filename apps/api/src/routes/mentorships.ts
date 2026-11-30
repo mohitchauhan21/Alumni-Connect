@@ -12,7 +12,7 @@ import { buildIcs } from '../services/calendar.js';
 import { sendNudge } from '../services/engagement.js';
 import { alumnusFor, endMentorship, studentProfileFor } from '../services/requests.js';
 import { freeSlots } from '../services/slots.js';
-import { bookSession, cancelSession, completeSession, proposeSession } from '../services/sessions.js';
+import { addSessionToCalendar, bookSession, cancelSession, completeSession, proposeSession } from '../services/sessions.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -53,7 +53,7 @@ r.get(
     const meetingBy = new Map(
       meetings.map((x: any) => [
         String(x._id),
-        { id: String(x.s._id), title: x.s.title ?? null, scheduledStart: x.s.scheduledStart?.toISOString() ?? null, scheduledEnd: x.s.scheduledEnd?.toISOString() ?? null, videoLink: x.s.videoLink ?? null },
+        { id: String(x.s._id), title: x.s.title ?? null, scheduledStart: x.s.scheduledStart?.toISOString() ?? null, scheduledEnd: x.s.scheduledEnd?.toISOString() ?? null, videoLink: x.s.videoLink ?? null, calendarSynced: (x.s.externalEvents ?? []).some((e: any) => String(e.userId) === v.id) },
       ]),
     );
     res.json({
@@ -149,6 +149,13 @@ r.post(
     const b = parse(z.object({ slotIndex: z.number().int().min(0).max(4) }), req.body);
     const s = await bookSession(req.viewer!, String(oid(req.params.id)), String(oid(req.params.sid, 'Session')), b.slotIndex);
     res.json({ session: sessionView(s.toObject(), req.viewer!) });
+  }),
+);
+
+r.post(
+  '/:id/sessions/:sid/calendar',
+  ah(async (req, res) => {
+    res.json(await addSessionToCalendar(req.viewer!, String(oid(req.params.id)), String(oid(req.params.sid, 'Session'))));
   }),
 );
 

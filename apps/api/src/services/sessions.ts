@@ -5,7 +5,7 @@ import type { Viewer } from '../serializers/index.js';
 import { mentorshipAccess, touchMentorship, type MentorshipAccess } from './access.js';
 import { audit } from './audit.js';
 import { failOpenPayments, refundOnCancel, refundPayment, rupees, sessionFeeFor } from './payments.js';
-import { createExternalEvent, deleteExternalEvent, jitsiLink, type Provider } from './calendar.js';
+import { createExternalEvent, deleteExternalEvent, jitsiLink, providerConfigured, type Provider } from './calendar.js';
 import { notify } from './notify.js';
 
 type Slot = { start: Date; end: Date };
@@ -145,6 +145,34 @@ export async function confirmSession(viewer: Viewer, acc: MentorshipAccess, s: I
     });
   }
   return s;
+}
+
+/** Adds an already-booked session to the viewer's own connected calendar (Google or Outlook). */
+export async function addSessionToCalendar(viewer: Viewer, mentorshipId: string, sessionId: string) {
+  const acc = await mentorshipAccess(viewer, mentorshipId, { write: true });
+  const s = await Session.findOne({ _id: sessionId, mentorship: acc.mentorship._id });
+  if (!s) throw notFound('Session');
+  if (s.status !== 'scheduled' || !s.scheduledStart || !s.scheduledEnd) throw conflict('not_scheduled', 'Only booked sessions can be added to a calendar');
+  if (s.scheduledEnd <= new Date()) throw conflict('session_over', 'That session is already over');
+  const conns = await CalendarConnection.find({ user: viewer.id }).lean();
+  const usable = conns.filter((c) => providerConfigured(c.provider as Provider));
+  if (!usable.length) throw conflict('no_calendar', 'Connect a calendar first');
+  const ev = { title: s.title ?? 'Mentoring session', description: s.agenda ?? 'Alumni mentoring session', start: s.scheduledStart, end: s.scheduledEnd, videoLink: s.videoLink };
+  const added: string[] = [];
+  for (const c of usable) {
+    if ((s.externalEvents ?? []).some((e: any) => String(e.userId) === viewer.id && e.provider === c.provider)) {
+      added.push(c.provider);
+      continue;
+    }
+    const r = await createExternalEvent(viewer.id, c.provider as Provider, ev);
+    if (r) {
+      s.externalEvents.push({ provider: c.provider, userId: viewer.id, eventId: r.eventId } as any);
+      added.push(c.provider);
+    }
+  }
+  if (!added.length) throw conflict('calendar_failed', "We couldn't reach your calendar. Reconnect it in Settings, or download the .ics file instead.");
+  await s.save();
+  return { providers: added };
 }
 
 export async function cancelSession(viewer: Viewer, mentorshipId: string, sessionId: string, reason?: string, clock: Clock = systemClock) {

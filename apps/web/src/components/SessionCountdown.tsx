@@ -1,11 +1,73 @@
 'use client';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, CalendarDays, CalendarPlus, Clock, Video } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, CalendarDays, CalendarPlus, Clock, Video } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { cx } from './ui';
+import { get, post } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
+import { cx, useToast } from './ui';
 
-export type Meeting = { id: string; title: string | null; scheduledStart: string | null; scheduledEnd: string | null; videoLink: string | null };
+export type Meeting = { id: string; title: string | null; scheduledStart: string | null; scheduledEnd: string | null; videoLink: string | null; calendarSynced?: boolean };
+
+type CalStatus = { providers: { provider: 'google' | 'outlook'; configured: boolean; connected: boolean }[] };
+const CAL_NAME = { google: 'Google Calendar', outlook: 'Outlook Calendar' } as const;
+
+/**
+ * "Add to calendar": puts the session straight into the person's connected Google or Outlook calendar.
+ * If they haven't connected one yet it takes them through that and brings them back here; only when no
+ * calendar service is set up on the server does it fall back to downloading an .ics file.
+ */
+function AddToCalendar({ mentorshipId, meeting }: { mentorshipId: string; meeting: Meeting }) {
+  const toast = useToast();
+  const status = useApi<CalStatus>('/calendar/status');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(!!meeting.calendarSynced);
+  useEffect(() => setDone(!!meeting.calendarSynced), [meeting.calendarSynced, meeting.id]);
+
+  const configured = (status.data?.providers ?? []).filter((p) => p.configured);
+  const target = configured.find((p) => p.connected) ?? configured[0];
+  const ics = `/api/mentorships/${mentorshipId}/sessions/${meeting.id}/ics`;
+
+  if (status.loading || !target) {
+    return (
+      <a href={ics} className="btn-ghost px-4 py-2.5 text-[14px]">
+        <CalendarPlus size={15} /> Add to calendar
+      </a>
+    );
+  }
+  if (done) {
+    return (
+      <span className="btn-ghost pointer-events-none px-4 py-2.5 text-[14px] text-ok-600">
+        <CalendarCheck size={15} /> In {CAL_NAME[target.provider]}
+      </span>
+    );
+  }
+  async function click() {
+    if (!target) return;
+    setBusy(true);
+    try {
+      if (target.connected) {
+        await post(`/mentorships/${mentorshipId}/sessions/${meeting.id}/calendar`);
+        setDone(true);
+        toast(`Added to your ${CAL_NAME[target.provider]}.`);
+      } else {
+        // First time: connect, then come back to this page and click again.
+        const next = `${window.location.pathname}${window.location.search}`;
+        const r = await get<{ url: string }>(`/calendar/${target.provider}/connect?next=${encodeURIComponent(next)}`);
+        window.location.href = r.url;
+      }
+    } catch (e: any) {
+      toast(e.message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button type="button" onClick={click} disabled={busy} className="btn-ghost px-4 py-2.5 text-[14px]" title={target.connected ? undefined : `Connect your ${CAL_NAME[target.provider]} first`}>
+      <CalendarPlus size={15} /> {target.connected ? 'Add to calendar' : `Connect ${CAL_NAME[target.provider]}`}
+    </button>
+  );
+}
 
 /** Join opens this long before the start, so nobody is left staring at a disabled button. */
 const JOIN_EARLY_MS = 10 * 60e3;
@@ -163,9 +225,7 @@ export function SessionCountdown({
         )}
         {!preview && mentorshipId && (
           <>
-            <a href={`/api/mentorships/${mentorshipId}/sessions/${meeting.id}/ics`} className="btn-ghost px-4 py-2.5 text-[14px]">
-              <CalendarPlus size={15} /> Add to calendar
-            </a>
+            <AddToCalendar mentorshipId={mentorshipId} meeting={meeting} />
             {showDetails && (
               <Link href={sessionPage} className="btn-ghost px-4 py-2.5 text-[14px]">
                 Details

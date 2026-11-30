@@ -32,7 +32,10 @@ r.get(
     const p = req.params.provider;
     if (!isProvider(p)) throw new HttpError(404, 'not_found', 'Unknown provider');
     if (!providerConfigured(p)) throw new HttpError(501, 'not_configured', `${p === 'google' ? 'Google' : 'Outlook'} calendar is not configured on this server. Use the .ics download instead.`);
-    res.json({ url: authUrl(p, req.viewer!.id) });
+    // Where to come back to afterwards: only a path on this site, never another address.
+    const n = typeof req.query.next === 'string' ? req.query.next : '';
+    const next = /^\/(?!\/)[\w\-./?=&%[\]]*$/.test(n) ? n : undefined;
+    res.json({ url: authUrl(p, req.viewer!.id, next) });
   }),
 );
 
@@ -40,8 +43,8 @@ r.get('/:provider/callback', async (req, res) => {
   const p = req.params.provider;
   try {
     if (!isProvider(p) || typeof req.query.code !== 'string' || typeof req.query.state !== 'string') throw new Error('Invalid callback');
-    await handleCallback(p, req.query.code, req.query.state);
-    res.redirect(`${env.webOrigin}/settings?calendar=connected`);
+    const { next } = await handleCallback(p, req.query.code, req.query.state);
+    res.redirect(`${env.webOrigin}${next ?? '/settings'}${next?.includes('?') ? '&' : '?'}calendar=connected`);
   } catch (e) {
     logger.warn('Calendar OAuth callback failed', { e: String(e) });
     res.redirect(`${env.webOrigin}/settings?calendar=error`);

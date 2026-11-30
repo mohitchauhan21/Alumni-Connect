@@ -238,7 +238,7 @@ export function SessionsTab({ id, role, active, mentorFee = 0, otherName = 'the 
       {meeting && (
         <section aria-label="Your next session">
           <SessionCountdown
-            meeting={{ id: meeting.id, title: meeting.title ?? null, scheduledStart: meeting.scheduledStart ?? null, scheduledEnd: meeting.scheduledEnd ?? null, videoLink: meeting.videoLink ?? null }}
+            meeting={{ id: meeting.id, title: meeting.title ?? null, scheduledStart: meeting.scheduledStart ?? null, scheduledEnd: meeting.scheduledEnd ?? null, videoLink: meeting.videoLink ?? null, calendarSynced: meeting.calendarSynced }}
             withName={otherName}
             mentorshipId={id}
             showDetails={false}
