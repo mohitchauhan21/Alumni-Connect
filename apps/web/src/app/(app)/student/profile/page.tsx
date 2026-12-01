@@ -218,7 +218,6 @@ function ProfileInner() {
               <li>Mentors are matched on your goals, target roles and interests — the more specific, the better.</li>
               <li>Three or more interests noticeably improves your matches.</li>
             </ul>
-            <div className="mt-5">{save_}</div>
           </div>
         </aside>
       </div>

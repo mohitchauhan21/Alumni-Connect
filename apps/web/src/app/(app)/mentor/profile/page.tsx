@@ -198,7 +198,6 @@ function Inner() {
               <input className="input" value={form.linkedinUrl} onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })} placeholder="https://www.linkedin.com/in/…" />
             </Field>
           </ProfileSection>
-          <div className="lg:hidden">{save_}</div>
         </aside>
       </div>
     </>
