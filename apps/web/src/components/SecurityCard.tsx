@@ -1,4 +1,5 @@
 'use client';
+import { PasswordInput } from '@/components/PasswordInput';
 import { KeyRound, LockKeyhole, MailCheck, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { post } from '@/lib/api';
@@ -117,15 +118,15 @@ export function SecurityCard() {
             <ErrorBox message={pwErr} />
             {sec.hasPassword && (
               <Field label="Current password">
-                <input className="input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
+                <PasswordInput autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
               </Field>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="New password" hint="8+ characters, with a letter and a number">
-                <input className="input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required minLength={8} />
+                <PasswordInput autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required minLength={8} />
               </Field>
               <Field label="Repeat new password">
-                <input className="input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required minLength={8} />
+                <PasswordInput autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required minLength={8} />
               </Field>
             </div>
             <button className="btn-secondary text-[13px]" disabled={pwBusy || !pw.next}>

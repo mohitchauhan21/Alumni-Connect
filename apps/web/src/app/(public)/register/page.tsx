@@ -2,19 +2,29 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { Wand2 } from 'lucide-react';
 import { ErrorBox, Field, Spinner, cx } from '@/components/ui';
 import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { AuthFrame } from '@/components/AuthFrame';
+import { PasswordInput } from '@/components/PasswordInput';
 import { GoogleButton } from '@/components/GoogleButton';
 import { motion } from 'framer-motion';
+
+/** A random, readable code like K7QM-X3PA-9TDW. Shown in the (revealed) field so the user can note it down. */
+function generateCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const chars = Array.from(bytes, (b) => alphabet[b % alphabet.length]);
+  return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8, 12)].map((g) => g.join('')).join('-');
+}
 
 function RegisterForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { refresh } = useAuth();
   const [role, setRole] = useState<'student' | 'alumnus'>(params.get('role') === 'alumnus' ? 'alumnus' : 'student');
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', recoveryCode: '' });
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
@@ -25,7 +35,7 @@ function RegisterForm() {
     setError(null);
     setFieldErrors({});
     try {
-      await post('/auth/register', { ...form, phone: form.phone || undefined, role });
+      await post('/auth/register', { ...form, phone: form.phone || undefined, recoveryCode: form.recoveryCode || undefined, role });
       await refresh();
       router.replace(role === 'student' ? '/student/profile?welcome=1' : '/mentor/profile?welcome=1');
     } catch (err: any) {
@@ -56,7 +66,13 @@ function RegisterForm() {
         <input className="input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
       </Field>
       <Field label="Password" hint="At least 8 characters with a letter and a number" error={fieldErrors.password?.[0]}>
-        <input className="input" type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />
+        <PasswordInput required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />
+      </Field>
+      <Field label="Recovery code (optional)" hint="Email isn’t set up yet, so this is how you reset a forgotten password. Pick something only you know (8+ characters) and keep it safe." error={fieldErrors.recoveryCode?.[0]}>
+        <PasswordInput value={form.recoveryCode} minLength={8} maxLength={64} onChange={(e) => setForm({ ...form, recoveryCode: e.target.value })} autoComplete="off" />
+        <button type="button" className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-brand-700 hover:underline" onClick={() => setForm({ ...form, recoveryCode: generateCode() })}>
+          <Wand2 size={13} /> Generate one for me
+        </button>
       </Field>
       <Field label="Mobile (optional)" hint="Only used for session reminders by SMS if you opt in. Never shown to anyone.">
         <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" />

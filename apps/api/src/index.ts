@@ -1,12 +1,16 @@
 import http from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
+import dns from 'node:dns';
 import { assertProductionConfig } from './config/validate.js';
 import { connectDb, disconnectDb } from './db.js';
 import { startJobs } from './jobs/index.js';
 import { logger } from './lib/logger.js';
 import { User } from './models/index.js';
 import { attachSocket } from './socket.js';
+
+// Some networks (hotspots, ISP resolvers) can't answer the SRV lookup mongodb+srv:// needs. DNS_SERVERS=8.8.8.8,1.1.1.1 works around it.
+if (process.env.DNS_SERVERS) dns.setServers(process.env.DNS_SERVERS.split(',').map((x) => x.trim()));
 
 async function main() {
   assertProductionConfig(); // no-op outside production

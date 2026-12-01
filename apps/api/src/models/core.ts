@@ -41,6 +41,11 @@ const userSchema = new Schema(
     mfaFailures: { type: Number, select: false },
     mfaLockedUntil: { type: Date, select: false },
 
+    // Self-chosen recovery code for resetting the password without email. Only a bcrypt hash is kept.
+    recoveryCodeHash: { type: String, select: false },
+    recoveryFailures: { type: Number, select: false },
+    recoveryLockedUntil: { type: Date, select: false },
+
     // Payment gateway customer id (Razorpay), so cards a student chose to save are offered at checkout.
     razorpayCustomerId: { type: String, select: false },
   },

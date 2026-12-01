@@ -5,6 +5,7 @@ export interface Me {
   profile: { studentProfileId?: string | null; profileComplete?: boolean; alumnusId?: string | null; verificationStatus?: 'unverified' | 'pending' | 'verified' | 'rejected' };
   security: {
     hasPassword: boolean;
+    hasRecoveryCode?: boolean;
     emailVerified: boolean;
     emailVerificationRequired: boolean;
     mfaEnabled: boolean;

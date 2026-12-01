@@ -1,4 +1,5 @@
 'use client';
+import { PasswordInput } from '@/components/PasswordInput';
 import { Download, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Card, Field, Modal, Spinner, useToast } from '@/components/ui';
@@ -134,7 +135,7 @@ export function DataRightsCard() {
           </ul>
           {needsPassword && (
             <Field label="Your password">
-              <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
           )}
           <Field label="Type DELETE to confirm">

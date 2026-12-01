@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';
 import { AuthFrame } from '@/components/AuthFrame';
 import { GOOGLE_ERRORS, GoogleButton } from '@/components/GoogleButton';
+import { PasswordInput } from '@/components/PasswordInput';
 import { CodeInput } from '@/components/TwoFactorSetup';
 import { ErrorBox, Field, Spinner, useToast } from '@/components/ui';
 import { post } from '@/lib/api';
@@ -199,7 +200,7 @@ function LoginForm() {
               Forgot password?
             </Link>
           </div>
-          <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <button ref={signInRef} className="btn-primary w-full py-2.5" disabled={busy}>
           {busy && <Spinner />} Sign in

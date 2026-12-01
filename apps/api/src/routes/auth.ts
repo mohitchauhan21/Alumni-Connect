@@ -26,6 +26,10 @@ const password = z
   .regex(/[A-Za-z]/, 'Include a letter')
   .regex(/\d/, 'Include a number');
 
+const recoveryCode = z.string().trim().min(8, 'At least 8 characters').max(64);
+const RECOVERY_MAX_FAILS = 5;
+const RECOVERY_LOCK_MS = 15 * 60 * 1000;
+
 const MFA_COOKIE = 'amn_mfa';
 const mfaCookieOpts = { httpOnly: true, sameSite: 'lax' as const, secure: env.cookieSecure, path: '/api/auth' };
 
@@ -59,12 +63,13 @@ r.post(
         password,
         role: z.enum(['student', 'alumnus']),
         phone: z.string().trim().max(20).optional(),
+        recoveryCode: recoveryCode.optional(),
       }),
       req.body,
     );
     const exists = await User.exists({ email: body.email.toLowerCase() });
     if (exists) throw conflict('email_taken', 'An account with this email already exists');
-    const user = await User.create({ name: body.name, email: body.email, phone: body.phone, role: body.role, passwordHash: await bcrypt.hash(body.password, 10) });
+    const user = await User.create({ name: body.name, email: body.email, phone: body.phone, role: body.role, passwordHash: await bcrypt.hash(body.password, 10), recoveryCodeHash: body.recoveryCode ? await bcrypt.hash(body.recoveryCode, 10) : undefined });
     if (body.role === 'student') await StudentProfile.create({ user: user._id });
     else await Alumnus.create({ user: user._id, verificationStatus: 'unverified' });
     await audit({ id: String(user._id), role: user.role as any }, 'user.registered', 'User', user._id);
@@ -161,7 +166,7 @@ r.get(
   '/me',
   requireAuth,
   ah(async (req, res) => {
-    const u = await User.findById(req.viewer!.id).select('+email +phone +passwordHash +mfaRecoveryCodes').lean();
+    const u = await User.findById(req.viewer!.id).select('+email +phone +passwordHash +recoveryCodeHash +mfaRecoveryCodes').lean();
     let profile: Record<string, unknown> = {};
     if (u?.role === 'student') {
       const p = await StudentProfile.findOne({ user: u._id }).lean();
@@ -173,6 +178,7 @@ r.get(
     const mfaRequired = env.requireStaff2fa && !!u && STAFF_ROLES.has(u.role as any);
     const security = {
       hasPassword: !!u?.passwordHash,
+      hasRecoveryCode: !!u?.recoveryCodeHash,
       emailVerified: !!u?.emailVerifiedAt,
       emailVerificationRequired: env.requireEmailVerification,
       mfaEnabled: !!u?.mfaEnabled,
@@ -247,6 +253,37 @@ r.post(
     }
     // Same answer whether or not the account exists, so this can't be used to find out who has one.
     res.json({ ok: true });
+  }),
+);
+
+/** Password reset without email: the recovery code chosen at sign-up proves it's them. */
+r.post(
+  '/reset-password-with-code',
+  authLimiter,
+  ah(async (req, res) => {
+    const body = parse(z.object({ email: z.string().email().max(120), recoveryCode: z.string().trim().min(1).max(64), password }), req.body);
+    const user = await User.findOne({ email: body.email.toLowerCase() }).select('+email +recoveryCodeHash +recoveryFailures +recoveryLockedUntil');
+    const bad = badRequest('invalid_recovery', 'That email and recovery code do not match. If you never set a recovery code, use the email link instead.');
+    if (!user || user.status !== 'active' || !user.recoveryCodeHash) {
+      await bcrypt.compare(body.recoveryCode, '$2a$10$abcdefghijklmnopqrstuuMwSbEzZ2CRxZpyKfbsMg5s0iUw5zO3y').catch(() => false); // keep timing similar
+      throw bad;
+    }
+    if (user.recoveryLockedUntil && user.recoveryLockedUntil > new Date()) throw tooMany('recovery_locked', 'Too many wrong recovery codes. Try again in 15 minutes.');
+    if (!(await bcrypt.compare(body.recoveryCode, user.recoveryCodeHash))) {
+      const fails = (user.recoveryFailures ?? 0) + 1;
+      user.recoveryFailures = fails >= RECOVERY_MAX_FAILS ? 0 : fails;
+      if (fails >= RECOVERY_MAX_FAILS) user.recoveryLockedUntil = new Date(Date.now() + RECOVERY_LOCK_MS);
+      await user.save();
+      throw bad;
+    }
+    user.recoveryFailures = 0;
+    user.recoveryLockedUntil = undefined;
+    user.passwordHash = await bcrypt.hash(body.password, 10);
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    await user.save();
+    await audit({ id: String(user._id), role: user.role as any }, 'user.password_reset_recovery_code', 'User', user._id);
+    await background(sendSecurityNotice(user.email, 'Your password was changed', 'The password for your account was just changed using your recovery code, and you were signed out on all devices.'));
+    res.json({ ok: true, mfaEnabled: !!user.mfaEnabled });
   }),
 );
 
