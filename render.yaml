@@ -7,7 +7,7 @@ services:
     name: mentorbridge
     runtime: docker
     plan: free
-    branch: mentor-bridge-redesign
+    branch: main
     dockerfilePath: ./Dockerfile
     envVars:
       - key: JWT_SECRET
