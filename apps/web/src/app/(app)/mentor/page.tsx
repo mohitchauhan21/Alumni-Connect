@@ -18,7 +18,7 @@ import type { Capacity, MentorshipRequest, Mentorship } from '@/lib/types';
 
 type Cap = Capacity & { maxPendingRequests: number; pendingRequests: number; visibleInDiscovery: boolean; pauseReason: string | null };
 
-/**
+/** 
  * Mentor inbox. Designed so a busy professional can triage in under a minute:
  * a keyboard-navigable list (React Bits AnimatedList) beside the full request, with
  * A / D shortcuts, one-click decline with optional reasons, and "decline all" when full.
