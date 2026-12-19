@@ -15,11 +15,11 @@ function Inner() {
   const params = useSearchParams();
   const { me, refresh } = useAuth();
   const cal = useApi<{ providers: { provider: string; configured: boolean; connected: boolean }[] }>('/calendar/status');
-  const [form, setForm] = useState({ name: '', phone: '', timezone: '', email: true, sms: false });
+  const [form, setForm] = useState({ name: '', phone: '', timezone: '' });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (me) setForm({ name: me.user.name, phone: me.user.phone ?? '', timezone: me.user.timezone, email: me.user.notificationPrefs.email, sms: me.user.notificationPrefs.sms });
+    if (me) setForm({ name: me.user.name, phone: me.user.phone ?? '', timezone: me.user.timezone });
   }, [me]);
   useEffect(() => {
     const c = params.get('calendar');
@@ -32,7 +32,7 @@ function Inner() {
   async function save() {
     setBusy(true);
     try {
-      await patch('/auth/me', { name: form.name, phone: form.phone, timezone: form.timezone, notificationPrefs: { email: form.email, sms: form.sms } });
+      await patch('/auth/me', { name: form.name, phone: form.phone, timezone: form.timezone });
       await refresh();
       toast('Settings saved');
     } catch (e: any) {
@@ -62,7 +62,7 @@ function Inner() {
             <Field label="Email" hint="Used for sign-in and notifications. Never shown to other users.">
               <input className="input bg-ink-50" value={me.user.email} disabled />
             </Field>
-            <Field label="Mobile" hint="Only for SMS reminders if enabled below. Never shown to other users.">
+            <Field label="Mobile" hint="Never shown to other users.">
               <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </Field>
             <Field label="Time zone">
@@ -75,23 +75,12 @@ function Inner() {
             <p className="mb-3 text-[13px] text-ink-500">Choose a theme, or follow your device’s setting. It’s remembered on this device.</p>
             <ThemePicker />
           </Card>
-          <Card title="Notifications">
-            <div className="space-y-3 text-sm">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="rounded text-brand-600" checked={form.email} onChange={(e) => setForm({ ...form, email: e.target.checked })} /> Email notifications
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="rounded text-brand-600" checked={form.sms} onChange={(e) => setForm({ ...form, sms: e.target.checked })} /> SMS reminders for sessions
-              </label>
-              <p className="text-xs text-ink-500">In-app notifications are always on. Messages never trigger emails, to keep inboxes quiet.</p>
-            </div>
-          </Card>
           <Card title="Calendar">
             <p className="mb-3 text-sm text-ink-600">Confirmed sessions are added to your own calendar, without an attendee list so no email addresses are shared. You can always download an .ics file instead.</p>
             <ul className="space-y-2">
               {cal.data?.providers.map((p) => (
                 <li key={p.provider} className="flex items-center justify-between rounded-lg border border-ink-100 px-3 py-2">
-                  <span className="text-sm font-medium">{p.provider === 'google' ? 'Google Calendar' : 'Outlook Calendar'}</span>
+                  <span className="text-sm font-medium">{'Google Calendar'}</span>
                   {!p.configured ? (
                     <Badge>Not enabled on this server</Badge>
                   ) : p.connected ? (

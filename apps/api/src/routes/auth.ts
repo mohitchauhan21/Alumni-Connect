@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { Router, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -327,6 +328,35 @@ r.post(
     await audit({ id: String(user._id), role: user.role as any }, added ? 'user.password_added' : 'user.password_changed', 'User', user._id);
     await background(sendSecurityNotice(user.email, added ? 'A password was added to your account' : 'Your password was changed', 'Your password was just changed from your account settings. Other devices were signed out.'));
     res.json({ ok: true, token });
+  }),
+);
+
+/**
+ * Creates (or replaces) the password recovery code from Settings. Only a bcrypt hash is kept, so a
+ * code can't be shown again later: the new one is returned here, once, for the user to save.
+ * Accounts that have a password must confirm it first, so a borrowed session can't plant a code.
+ */
+r.post(
+  '/recovery-code',
+  requireAuth,
+  authLimiter,
+  ah(async (req, res) => {
+    const body = parse(z.object({ currentPassword: z.string().max(200).optional() }), req.body ?? {});
+    const user = await User.findById(req.viewer!.id).select('+email +passwordHash +recoveryCodeHash');
+    if (!user) throw unauthorized();
+    if (user.passwordHash && !(body.currentPassword && (await bcrypt.compare(body.currentPassword, user.passwordHash)))) {
+      throw badRequest('wrong_password', 'Your current password is incorrect');
+    }
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I, easy to copy by hand
+    const code = Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('')).join('-');
+    const replaced = !!user.recoveryCodeHash;
+    user.recoveryCodeHash = await bcrypt.hash(code, 10);
+    user.recoveryFailures = 0;
+    user.recoveryLockedUntil = undefined;
+    await user.save();
+    await audit({ id: String(user._id), role: user.role as any }, replaced ? 'user.recovery_code_replaced' : 'user.recovery_code_created', 'User', user._id);
+    await background(sendSecurityNotice(user.email, replaced ? 'Your password recovery code was replaced' : 'A password recovery code was created', 'A password recovery code was just set from your account settings. If this was not you, change your password now.'));
+    res.json({ ok: true, recoveryCode: code });
   }),
 );
 

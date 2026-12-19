@@ -1,6 +1,6 @@
 'use client';
 import { PasswordInput } from '@/components/PasswordInput';
-import { KeyRound, LockKeyhole, MailCheck, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Download, KeyRound, LifeBuoy, LockKeyhole, MailCheck, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -40,7 +40,37 @@ export function SecurityCard() {
   const [codeErr, setCodeErr] = useState<string | null>(null);
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
 
+  /* password recovery code (shown once: only a hash is stored) */
+  const [rcOpen, setRcOpen] = useState(false);
+  const [rcPw, setRcPw] = useState('');
+  const [rcBusy, setRcBusy] = useState(false);
+  const [rcErr, setRcErr] = useState<string | null>(null);
+  const [rcCode, setRcCode] = useState<string | null>(null);
+  const [rcCopied, setRcCopied] = useState(false);
+
   if (!me || !sec) return null;
+
+  function closeRc() {
+    setRcOpen(false);
+    setRcPw('');
+    setRcErr(null);
+    setRcCode(null);
+    setRcCopied(false);
+  }
+  async function createRecoveryCode(e: React.FormEvent) {
+    e.preventDefault();
+    setRcBusy(true);
+    setRcErr(null);
+    try {
+      const r = await post<{ recoveryCode: string }>('/auth/recovery-code', { currentPassword: sec!.hasPassword ? rcPw : undefined });
+      setRcCode(r.recoveryCode);
+      await refresh();
+    } catch (err: any) {
+      setRcErr(err.message);
+    } finally {
+      setRcBusy(false);
+    }
+  }
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -135,6 +165,19 @@ export function SecurityCard() {
           </form>
         </Row>
 
+        <Row icon={LifeBuoy} title="Password recovery code" status={sec.hasRecoveryCode ? <Badge tone="green">Set</Badge> : <Badge tone="amber">Not set</Badge>}>
+          <div className="space-y-3 text-[13px] text-ink-600">
+            <p>
+              {sec.hasRecoveryCode
+                ? 'A recovery code is set. It lets you reset a forgotten password without email. For your safety only a scrambled copy is stored, so it can’t be shown again. Create a new one if you’ve lost it; the old one then stops working.'
+                : 'You don’t have a recovery code yet. It lets you reset a forgotten password without email. Create one and write it down somewhere safe.'}
+            </p>
+            <button className="btn-secondary text-[13px]" onClick={() => setRcOpen(true)}>
+              {sec.hasRecoveryCode ? 'Create a new recovery code' : 'Create a recovery code'}
+            </button>
+          </div>
+        </Row>
+
         <Row icon={ShieldCheck} title="Two-factor sign-in" status={sec.mfaEnabled ? <Badge tone="green">On</Badge> : sec.mfaRequired ? <Badge tone="amber">Required</Badge> : <Badge>Off</Badge>}>
           {sec.mfaEnabled ? (
             <div className="space-y-3 text-[13px] text-ink-600">
@@ -177,6 +220,61 @@ export function SecurityCard() {
           )}
         </Row>
       </div>
+
+      <Modal open={rcOpen} onClose={closeRc} title={rcCode ? 'Your recovery code' : sec.hasRecoveryCode ? 'Create a new recovery code' : 'Create a recovery code'}>
+        {rcCode ? (
+          <div>
+            <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-[13px] text-amber-900 ring-1 ring-inset ring-amber-200">
+              <KeyRound size={16} className="mt-0.5 shrink-0" />
+              <p>Write this code down or save it now. On the “Forgot password” page, enter it with your email to choose a new password. <strong>You won’t see it again.</strong></p>
+            </div>
+            <p className="mt-4 rounded-lg border border-[color:var(--line)] bg-ink-50/60 px-3 py-3 text-center font-mono text-[18px] tracking-widest">{rcCode}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-secondary text-[13px]"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(rcCode);
+                    setRcCopied(true);
+                  } catch {
+                    /* clipboard blocked: the download still works */
+                  }
+                }}
+              >
+                {rcCopied ? <Check size={14} /> : <Copy size={14} />} {rcCopied ? 'Copied' : 'Copy'}
+              </button>
+              <a className="btn-secondary text-[13px]" href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Mentor Bridge password recovery code\nKeep it somewhere safe.\n\n${rcCode}\n`)}`} download="mentor-bridge-recovery-code.txt">
+                <Download size={14} /> Download
+              </a>
+              <button type="button" className="btn-primary ml-auto text-[13px]" onClick={() => (closeRc(), toast('Recovery code saved'))}>
+                I’ve saved it
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={createRecoveryCode} className="space-y-3">
+            <ErrorBox message={rcErr} />
+            <p className="text-[13.5px] text-ink-600">
+              {sec.hasRecoveryCode ? 'Your current recovery code will stop working. ' : ''}
+              {sec.hasPassword ? 'Enter your current password to continue.' : 'We’ll make a code for you to save.'}
+            </p>
+            {sec.hasPassword && (
+              <Field label="Current password">
+                <PasswordInput autoComplete="current-password" value={rcPw} onChange={(e) => setRcPw(e.target.value)} required autoFocus />
+              </Field>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" className="btn-ghost" onClick={closeRc}>
+                Cancel
+              </button>
+              <button className="btn-primary" disabled={rcBusy || (sec.hasPassword && !rcPw)}>
+                {rcBusy && <Spinner />} Create code
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       <Modal open={codeAction !== null} onClose={closeCode} title={newCodes ? 'Your new recovery codes' : codeAction === 'disable' ? 'Turn off two-factor sign-in' : 'Replace recovery codes'}>
         {newCodes ? (

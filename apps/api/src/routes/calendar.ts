@@ -16,7 +16,7 @@ r.get(
   ah(async (req, res) => {
     const conns = await CalendarConnection.find({ user: req.viewer!.id }).lean();
     res.json({
-      providers: (['google', 'outlook'] as Provider[]).map((p) => ({
+      providers: (['google'] as Provider[]).map((p) => ({
         provider: p,
         configured: providerConfigured(p),
         connected: conns.some((c) => c.provider === p),
