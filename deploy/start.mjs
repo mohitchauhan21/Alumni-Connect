@@ -20,7 +20,7 @@ const fallback = (name, value) => {
   if (!env[name] && value) env[name] = value;
 };
 
-const site = first('WEB_ORIGIN', 'APP_URL', 'SITE_URL', 'NEXT_PUBLIC_APP_URL');
+const site = first('WEB_ORIGIN', 'APP_URL', 'SITE_URL', 'NEXT_PUBLIC_APP_URL', 'RENDER_EXTERNAL_URL');
 fallback('WEB_ORIGIN', site);
 fallback('PUBLIC_API_URL', site);
 

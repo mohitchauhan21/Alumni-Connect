@@ -1,0 +1,24 @@
+# Render Blueprint: one Docker web service (API + website in one container, see Dockerfile).
+# Render generates the three secrets itself and supplies RENDER_EXTERNAL_URL (the site's own
+# https address), which deploy/start.mjs uses for WEB_ORIGIN and PUBLIC_API_URL.
+# You are asked for the three values marked sync: false when you create the Blueprint.
+services:
+  - type: web
+    name: mentorbridge
+    runtime: docker
+    plan: free
+    branch: mentor-bridge-redesign
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATA_ENCRYPTION_KEY
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
