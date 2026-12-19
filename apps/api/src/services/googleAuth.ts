@@ -16,7 +16,7 @@ import { audit } from './audit.js';
 export const googleConfigured = () => !!(env.googleClientId && env.googleClientSecret);
 export const googleRedirectUri = () => `${env.publicApiUrl}/api/auth/google/callback`;
 
-type State = { p: 'login'; role: 'student' | 'alumnus'; next: string; nonce: string };
+type State = { p: 'login'; role: 'student' | 'alumnus'; next: string; nonce: string; purpose: 'google_login' };
 
 export function safeNext(next: unknown): string {
   return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next.slice(0, 300) : '';
@@ -24,7 +24,7 @@ export function safeNext(next: unknown): string {
 
 export function googleAuthUrl(role: 'student' | 'alumnus', next: string): { url: string; nonce: string } {
   const nonce = crypto.randomBytes(16).toString('base64url');
-  const state = jwt.sign({ p: 'login', role, next: safeNext(next), nonce } satisfies State, env.jwtSecret, { expiresIn: '10m' });
+  const state = jwt.sign({ p: 'login', role, next: safeNext(next), nonce, purpose: 'google_login' } satisfies State, env.jwtSecret, { expiresIn: '10m' });
   const q = new URLSearchParams({
     client_id: env.googleClientId,
     redirect_uri: googleRedirectUri(),
@@ -59,7 +59,7 @@ export async function exchangeGoogleCode(code: string, state: string, nonceCooki
   } catch {
     throw new GoogleAuthError('invalid_state');
   }
-  if (st.p !== 'login') throw new GoogleAuthError('invalid_state');
+  if (st.p !== 'login' || st.purpose !== 'google_login') throw new GoogleAuthError('invalid_state');
   if (!nonceCookie || nonceCookie !== st.nonce) throw new GoogleAuthError('invalid_state');
 
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {

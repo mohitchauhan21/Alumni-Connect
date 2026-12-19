@@ -22,7 +22,7 @@ export function providerConfigured(p: Provider): boolean {
 const redirectUri = (p: Provider) => `${env.publicApiUrl}/api/calendar/${p}/callback`;
 
 export function authUrl(p: Provider, userId: string, next?: string): string {
-  const state = jwt.sign({ sub: userId, p, next }, env.jwtSecret, { expiresIn: '10m' });
+  const state = jwt.sign({ sub: userId, p, next, purpose: 'calendar_oauth' }, env.jwtSecret, { expiresIn: '10m' });
   if (p === 'google') {
     const q = new URLSearchParams({
       client_id: env.googleClientId,
@@ -54,7 +54,8 @@ function clientCreds(p: Provider) {
 }
 
 export async function handleCallback(p: Provider, code: string, state: string): Promise<{ userId: string; next?: string }> {
-  const payload = jwt.verify(state, env.jwtSecret) as { sub: string; p: Provider; next?: string };
+  const payload = jwt.verify(state, env.jwtSecret) as { sub: string; p: Provider; next?: string; purpose?: string };
+  if (payload.purpose !== 'calendar_oauth') throw new Error('Invalid state');
   if (payload.p !== p) throw new Error('Provider mismatch');
   const res = await fetch(tokenEndpoint(p), {
     method: 'POST',
